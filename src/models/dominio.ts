@@ -246,6 +246,9 @@ export interface Movimiento {
   monto: number;
   clase: ClaseMovimiento;
   pagado_por: string | null;
+  /** Lo pagaron los dos, cada uno su parte según el reparto; con esto en
+   *  true, pagado_por va en null. Ver migración 0019. */
+  pagado_entre_dos?: boolean;
   compartido: boolean;
   /** Compra puntual: cuenta en el gasto del mes pero no se compara contra
    *  el presupuesto, que describe lo recurrente. */

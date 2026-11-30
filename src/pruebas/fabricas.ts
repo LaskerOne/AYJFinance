@@ -85,6 +85,7 @@ export function movimiento(p: Partial<Movimiento> = {}): Movimiento {
     monto: 0,
     clase: "gasto",
     pagado_por: null,
+    pagado_entre_dos: false,
     compartido: false,
     extraordinario: false,
     metodo: "",

@@ -65,6 +65,7 @@ export function Movimientos() {
     monto: 0,
     clase: "gasto" as ClaseMovimiento,
     pagado_por: idA,
+    pagado_entre_dos: false,
     // Sin marcar por defecto: marcar algo como del bote común por descuido
     // desvía el reparto entre los dos sin que nadie lo note.
     compartido: false,
@@ -170,13 +171,17 @@ export function Movimientos() {
   const agregar = async (e: FormEvent) => {
     e.preventDefault();
     if (nuevo.monto <= 0) return;
+    const entreDos = nuevo.pagado_entre_dos && nuevo.clase !== "transferencia";
     const guardado = await crear("movimientos", {
       fecha: nuevo.fecha,
       concepto: nuevo.concepto.trim() || "Sin descripción",
       categoria: nuevo.categoria,
       monto: nuevo.monto,
       clase: nuevo.clase,
-      pagado_por: nuevo.pagado_por,
+      pagado_por: entreDos ? null : nuevo.pagado_por,
+      // Solo viaja cuando aplica: el resto de movimientos queda igual que
+      // antes de la migración 0019.
+      ...(entreDos ? { pagado_entre_dos: true } : {}),
       compartido: nuevo.compartido,
       extraordinario: nuevo.clase === "gasto" && nuevo.extraordinario,
       origen: "manual",
@@ -359,7 +364,15 @@ export function Movimientos() {
               valor={nuevo.pagado_por}
               etiqueta="Quién lo pagó"
               textoComun="Sin especificar"
-              onCambio={(v) => setNuevo({ ...nuevo, pagado_por: v })}
+              onCambio={(v) => setNuevo({ ...nuevo, pagado_por: v, pagado_entre_dos: false })}
+              ambos={
+                nuevo.clase === "transferencia"
+                  ? undefined
+                  : {
+                      entreDos: nuevo.pagado_entre_dos,
+                      onElegir: () => setNuevo({ ...nuevo, pagado_por: null, pagado_entre_dos: true }),
+                    }
+              }
             />
           </label>
 
@@ -537,7 +550,21 @@ export function Movimientos() {
                       valor={m.pagado_por}
                       etiqueta="Quién lo pagó"
                       textoComun="Sin especificar"
-                      onCambio={(v) => void editar("movimientos", m.id, { pagado_por: v })}
+                      onCambio={(v) =>
+                        void editar("movimientos", m.id, {
+                          pagado_por: v,
+                          ...(m.pagado_entre_dos ? { pagado_entre_dos: false } : {}),
+                        })
+                      }
+                      ambos={
+                        m.clase === "transferencia"
+                          ? undefined
+                          : {
+                              entreDos: m.pagado_entre_dos === true,
+                              onElegir: () =>
+                                void editar("movimientos", m.id, { pagado_por: null, pagado_entre_dos: true }),
+                            }
+                      }
                     />
                   </td>
                   <td className="r">
