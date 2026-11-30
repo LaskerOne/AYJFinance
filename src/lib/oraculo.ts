@@ -1,5 +1,5 @@
 import type { Finanzas } from "@/lib/calculos";
-import { esGastoCorriente, esGastoNoPlaneado, gastoMensual } from "@/lib/calculos";
+import { esGastoCorriente, esGastoNoPlaneado, gastoMensual, valorFuturo } from "@/lib/calculos";
 import { mesesConSuCuota } from "@/lib/deudas";
 import { recomendarAbono } from "@/lib/abonos";
 import { gastosHormiga } from "@/lib/habitos";
@@ -112,11 +112,6 @@ export interface EntradaOraculo {
 }
 
 const mesIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-/** Valor futuro de aportar `m` al mes durante `anios` a una tasa anual. */
-function valorFuturo(m: number, anualPct: number, anios: number): number {
-  const i = Math.pow(1 + anualPct / 100, 1 / 12) - 1;
-  return m * ((Math.pow(1 + i, anios * 12) - 1) / i);
-}
 
 const suma = (filas: Movimiento[]) => filas.reduce((s, m) => s + Number(m.monto), 0);
 

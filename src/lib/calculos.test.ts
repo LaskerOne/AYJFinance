@@ -6,7 +6,9 @@ import {
   esGastoNoPlaneado,
   gastoMensual,
   ingresoMensual,
+  poderAdquisitivo,
   totalesPorClase,
+  valorFuturo,
   type EntradaCalculo,
 } from "@/lib/calculos";
 import { deuda, gasto, ingreso, meta, movimiento } from "@/pruebas/fabricas";
@@ -237,5 +239,57 @@ describe("totalesPorClase", () => {
 
   it("sin movimientos todo es cero", () => {
     expect(totalesPorClase([])).toEqual({ ingresos: 0, gastos: 0, extraordinarios: 0, corrientes: 0 });
+  });
+});
+
+describe("valorFuturo", () => {
+  // Con la copia anterior del oráculo esto daba NaN (0 / 0).
+  it("con tasa 0 es la suma simple de los aportes, nunca NaN", () => {
+    expect(valorFuturo(200_000, 0, 10)).toBe(200_000 * 120);
+    expect(Number.isFinite(valorFuturo(200_000, 0, 10))).toBe(true);
+  });
+
+  it("sin aporte o sin tiempo no hay nada", () => {
+    expect(valorFuturo(0, 4, 10)).toBe(0);
+    expect(valorFuturo(200_000, 4, 0)).toBe(0);
+  });
+
+  it("con tasa positiva siempre supera lo aportado", () => {
+    for (const tasa of [0.5, 4, 12]) {
+      expect(valorFuturo(100_000, tasa, 10)).toBeGreaterThan(100_000 * 120);
+    }
+  });
+
+  it("crece con la tasa y con el tiempo", () => {
+    expect(valorFuturo(100_000, 6, 10)).toBeGreaterThan(valorFuturo(100_000, 4, 10));
+    expect(valorFuturo(100_000, 4, 20)).toBeGreaterThan(valorFuturo(100_000, 4, 10));
+  });
+
+  // La lección del oráculo: los segundos diez años producen más que los primeros.
+  it("el interés compuesto hace que los segundos diez años rindan más que los primeros", () => {
+    const diez = valorFuturo(200_000, 4, 10);
+    const veinte = valorFuturo(200_000, 4, 20);
+    expect(veinte - diez).toBeGreaterThan(diez);
+  });
+
+  it("es proporcional al aporte", () => {
+    expect(valorFuturo(300_000, 4, 10)).toBeCloseTo(3 * valorFuturo(100_000, 4, 10), 6);
+  });
+});
+
+describe("poderAdquisitivo", () => {
+  it("sin inflación o sin tiempo no pierde nada", () => {
+    expect(poderAdquisitivo(1_000_000, 0, 5)).toBe(1_000_000);
+    expect(poderAdquisitivo(1_000_000, 5, 0)).toBe(1_000_000);
+  });
+
+  it("con inflación compra menos, y menos cuanto más tiempo pasa", () => {
+    const cinco = poderAdquisitivo(1_000_000, 5, 5);
+    expect(cinco).toBeLessThan(1_000_000);
+    expect(poderAdquisitivo(1_000_000, 5, 10)).toBeLessThan(cinco);
+  });
+
+  it("es la inversa de crecer a la tasa de inflación", () => {
+    expect(poderAdquisitivo(1_000_000 * Math.pow(1.05, 5), 5, 5)).toBeCloseTo(1_000_000, 6);
   });
 });
