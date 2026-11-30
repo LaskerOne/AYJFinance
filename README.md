@@ -1,11 +1,34 @@
 # Cuentas de Dos
 
+[![Calidad](https://github.com/LaskerOne/AYJFinance/actions/workflows/calidad.yml/badge.svg)](https://github.com/LaskerOne/AYJFinance/actions/workflows/calidad.yml)
+
 Tablero de finanzas para una pareja: presupuesto, movimientos reales, deudas,
-metas e histórico mensual, sincronizado en vivo entre los dos.
+metas, crédito, patrimonio e histórico, sincronizado en vivo entre los dos.
+
+> El repositorio se llama **AYJFinance**; la aplicación, **Cuentas de Dos**.
 
 - **Frontend:** React 18 + TypeScript + Vite, sin librerías de UI ni de gráficos.
 - **Backend:** Supabase (Postgres + Auth + Realtime). No hay servidor propio que mantener.
 - **Hosting:** cualquier host estático. Las instrucciones de abajo son para Vercel.
+- **Calidad:** pruebas con Vitest sobre el motor financiero, ESLint y un CI que
+  verifica tipos, lint, pruebas y build en cada PR.
+
+## Qué hace
+
+| Pantalla | Para qué |
+|---|---|
+| **Resumen** | El mes de un vistazo: lo que queda libre, el gasto acumulado contra el presupuesto, el bote común y su reparto, y la salud financiera. |
+| **Movimientos** | Lo que de verdad entró y salió, semana a semana; los pagos fijos del mes con un clic y la liquidación del bote común. |
+| **Importar** | Carga el extracto del banco en CSV y aprende de cada categoría que corrijan. |
+| **Presupuesto** | Ingresos y gastos por persona, con frecuencia (mensual, anual…) y mes de pago. |
+| **Hábitos** | Gastos hormiga y pagos que se repiten solos. |
+| **Deudas** y **Crédito** | Plan de pago avalancha o bola de nieve, y un laboratorio para traducir tasas, abonar a capital o comprar cartera. |
+| **Metas** y **Patrimonio** | Ahorro con objetivo, colchón de emergencia y lo que rinde cada activo. |
+| **Proyección** | Los próximos doce meses con la caja real: primas, pagos anuales y fin de cada deuda. |
+| **Histórico** | Cierres mensuales y la tendencia larga. |
+| **Sugerencias** | El oráculo: consejos calculados con sus propias cifras, que se resuelven ahí mismo. |
+| **Reunión** y **Ruta** | La reunión de plata del mes, guiada, y una ruta de madurez financiera por niveles. |
+| **Ajustes** | Quién entra al hogar, reglas de categoría y alertas por correo. |
 
 ---
 
@@ -13,11 +36,19 @@ metas e histórico mensual, sincronizado en vivo entre los dos.
 
 1. Entra a [supabase.com](https://supabase.com) y crea un proyecto gratuito.
    Elige la región más cercana (para Colombia, `us-east-1`).
-2. Abre **SQL Editor → New query** y ejecuta, en este orden:
-   - `supabase/migrations/0001_esquema.sql` — tablas, políticas RLS y tiempo real.
-   - `supabase/migrations/0002_funciones.sql` — sembrado de ejemplo, cierre de mes
-     y aprendizaje de reglas.
-3. Ve a **Project Settings → API** y copia:
+2. Activa **Integrations → Cron** en el panel: la migración 0013 programa el
+   cierre automático del mes con `pg_cron` y falla sin él.
+3. Abre **SQL Editor → New query** y ejecuta **todos** los archivos de
+   `supabase/migrations/`, uno por uno y en orden de número (`0001`, `0002`…),
+   **salvo la `0014`**. Cada migración supone las anteriores: si te saltas una,
+   faltan tablas que la app carga al abrir y la pantalla queda en error.
+   - `0001_esquema.sql` crea las tablas, las políticas RLS y el tiempo real;
+     `0002_funciones.sql`, el sembrado de ejemplo y el aprendizaje de reglas.
+     Las demás agregan lo que la app fue sumando; cada archivo explica qué hace
+     en su encabezado.
+   - La `0014` programa las alertas por correo y necesita antes la función
+     `alertas` desplegada. Es opcional: ver [Alertas por correo](#alertas-por-correo-opcional).
+4. Ve a **Project Settings → API** y copia:
    - `Project URL`
    - `anon public` key
 
@@ -40,6 +71,14 @@ El correo de cortesía de Supabase sirve para empezar, pero está limitado a uno
 pocos envíos por hora. Si les queda corto, conecten un SMTP propio en
 **Project Settings → Auth → SMTP Settings** (Resend y Brevo tienen capa gratuita).
 
+### Alertas por correo (opcional)
+
+Una Edge Function revisa cada día cada hogar y avisa por correo de cuotas que
+vencen, pagos anuales que se acercan, categorías que se pasan del presupuesto y
+la reunión del mes. Cada persona las activa en **Ajustes**. La instalación
+(desplegar la función, sus secretos y la migración `0014`) está paso a paso en
+[`supabase/functions/alertas/LEEME.md`](supabase/functions/alertas/LEEME.md).
+
 ---
 
 ## 2. Correr en local
@@ -57,16 +96,22 @@ puedes borrar fila por fila.
 Otros comandos:
 
 ```bash
+npm test            # pruebas del motor financiero (Vitest)
+npm run lint        # ESLint
 npm run build       # verifica tipos y compila a dist/
 npm run typecheck   # solo la verificación de tipos
 npm run preview     # sirve dist/ localmente
 ```
 
+Antes de dar un cambio por terminado: `npm run lint`, `npm test` y
+`npm run build`. El workflow [`calidad.yml`](.github/workflows/calidad.yml) corre
+lo mismo en cada push y PR, y es el check obligatorio para fusionar en `main`.
+
 ---
 
 ## 3. Invitar a tu pareja
 
-En **Ajustes → Quiénes entran**, escribe su correo y autoriza el acceso. Ella
+En **Ajustes → Quiénes entran**, escribe su correo y autoriza el acceso. Tu pareja
 entra a la misma dirección, pide su enlace mágico con ese correo, y cae directo
 en el hogar de los dos. Desde ese momento los cambios de uno aparecen en la
 pantalla del otro sin recargar.
@@ -138,22 +183,30 @@ src/
 │   ├── layout/          marco de la aplicación
 │   └── ProtectedRoute   guarda de rutas autenticadas
 ├── contexts/            SesionContext (auth) · HogarContext (datos + realtime)
-├── hooks/               useFinanzas · useMoneda
-├── lib/                 cálculo puro: formato, finanzas, amortización
+├── hooks/               unen el contexto con lib (useFinanzas, useOraculo…)
+├── lib/                 cálculo puro, cada módulo con su .test.ts al lado
 ├── models/              tipos de dominio, espejo del esquema SQL
 ├── Pages/[Modulo]/      una carpeta por sección, con components/ propio
-├── services/            Supabase, hogar, colecciones, lectura de CSV
+├── pruebas/             fábricas de filas para las pruebas
+├── services/            Supabase, hogar, colecciones, lectura de CSV, tasa USD
 └── styles/              tokens.css (sistema de diseño) + global.css
+supabase/
+├── migrations/          esquema, RLS y funciones: la fuente de verdad
+└── functions/alertas/   Edge Function de las alertas por correo
 ```
+
+[`CLAUDE.md`](CLAUDE.md) explica la arquitectura capa por capa y las
+convenciones del proyecto; lo leen tanto las personas como Claude Code.
 
 Tres decisiones que vale la pena conocer antes de tocar el código:
 
 **El cálculo está separado de la pantalla.** Todo el motor financiero vive en
-`lib/calculos.ts` y `lib/deudas.ts` como funciones puras: mismos datos, mismo
-resultado, sin tocar el DOM ni la red. Se pueden probar sin montar React.
+`src/lib/` como funciones puras: mismos datos, mismo resultado, sin tocar el
+DOM ni la red, y sin leer la fecha del sistema (se pasa como argumento). Por eso
+se prueba sin montar React. Ninguna fórmula se escribe dentro de un componente.
 
 **Un solo canal de tiempo real.** `HogarContext` abre un canal de Supabase y
-escucha las siete tablas filtradas por `hogar_id`. Las escrituras pintan primero
+escucha todas las tablas del hogar filtradas por `hogar_id`. Las escrituras pintan primero
 en pantalla y después confirman contra el servidor, así que la interfaz nunca
 espera al servidor para responder.
 
@@ -178,13 +231,17 @@ La función es `SECURITY DEFINER` a propósito: sin eso, la política de la tabl
 
 ## 8. Qué falta por hacer
 
-Ideas que el esquema ya soporta y que no están construidas todavía:
-
-- **Recordatorios de pago.** La tabla `deudas` guarda `dia_pago`; falta una Edge
-  Function programada que avise antes del corte.
-- **Cierre automático de mes.** Hoy el cierre se dispara con un botón en
-  Histórico. Un cron de Supabase podría hacerlo el día 1 de cada mes.
 - **Adjuntar soportes.** Supabase Storage permitiría colgarle una foto del recibo
   a cada movimiento.
-- **Pruebas.** `lib/calculos.ts` y `lib/deudas.ts` son funciones puras: son el
-  lugar natural para empezar con Vitest.
+- **Más pruebas.** Varios módulos de `src/lib/` todavía no tienen; la lista de
+  los que sí está en [`CLAUDE.md`](CLAUDE.md#pruebas).
+- **Fórmulas que siguen en pantallas.** Metas, Patrimonio, Proyección y Hábitos
+  calculan algunas cifras dentro del componente; deben pasar a `src/lib/`.
+- **Capturas.** Este README todavía no muestra la app.
+
+---
+
+## Autor y estado
+
+Hecho por [Jose Angel](https://github.com/LaskerOne). En uso por una
+pareja; se desarrolla en la rama `v2` y llega a `main` por PR.
