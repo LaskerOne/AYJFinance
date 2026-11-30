@@ -10,6 +10,10 @@ import type { Movimiento, Reparto } from "@/models/dominio";
  * saldo. Las transferencias de ese mes ("Liquidación del bote") lo van
  * cancelando. Los gastos compartidos sin "lo pagó" no se pueden atribuir y
  * se cuentan aparte para que alguien los complete.
+ *
+ * Los que pagaron "entre los dos" ya vienen repartidos: cada uno puso lo que
+ * le tocaba, así que no mueven el saldo. Se cuentan aparte para que la
+ * pantalla diga que están ahí y no parezca que se perdieron.
  */
 export interface Liquidacion {
   totalCompartido: number;
@@ -24,6 +28,8 @@ export interface Liquidacion {
   neto: number;
   sinAtribuir: number;
   sinAtribuirMonto: number;
+  entreDos: number;
+  entreDosMonto: number;
   /** Fracción del bote que le toca a A según el reparto. */
   parteA: number;
 }
@@ -37,7 +43,9 @@ export function liquidarMes(
 ): Liquidacion {
   const parteA = reparto === "mitad" ? 0.5 : participacionA;
 
-  const compartidos = delMes.filter((m) => m.clase === "gasto" && m.compartido);
+  const delBote = delMes.filter((m) => m.clase === "gasto" && m.compartido);
+  const entreDosFilas = delBote.filter((m) => m.pagado_entre_dos);
+  const compartidos = delBote.filter((m) => !m.pagado_entre_dos);
   const atribuibles = compartidos.filter(
     (m) => m.pagado_por && (m.pagado_por === idA || m.pagado_por === idB),
   );
@@ -69,6 +77,8 @@ export function liquidarMes(
     neto: Math.round(neto),
     sinAtribuir: sinAtribuirFilas.length,
     sinAtribuirMonto: suma(sinAtribuirFilas),
+    entreDos: entreDosFilas.length,
+    entreDosMonto: suma(entreDosFilas),
     parteA,
   };
 }

@@ -140,6 +140,14 @@ export function LiquidacionBote({ mes, delMes }: { mes: string; delMes: Movimien
         </ul>
       )}
 
+      {l.entreDos > 0 && (
+        <p className="nota">
+          {l.entreDos === 1 ? "Un gasto del bote lo pagaron" : `${l.entreDos} gastos del bote los pagaron`}{" "}
+          entre los dos ({$(l.entreDosMonto)}): cada uno puso su parte, así que no cambian lo que
+          se deben.
+        </p>
+      )}
+
       {l.sinAtribuir > 0 && (
         <p className={css.avisoMes}>
           {l.sinAtribuir} {l.sinAtribuir === 1 ? "gasto del bote no dice" : "gastos del bote no dicen"}{" "}

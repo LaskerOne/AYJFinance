@@ -51,6 +51,23 @@ describe("liquidarMes", () => {
     expect(l.sinAtribuirMonto).toBe(50_000);
   });
 
+  it("lo pagado entre los dos no mueve el saldo ni queda sin atribuir", () => {
+    const entreDos = movimiento({ clase: "gasto", compartido: true, pagado_entre_dos: true, monto: 80_000 });
+    const sin = liquidarMes([compartido("a", 300_000), compartido("b", 100_000)], "a", "b", "proporcional", 0.6);
+    const con = liquidarMes(
+      [compartido("a", 300_000), compartido("b", 100_000), entreDos],
+      "a",
+      "b",
+      "proporcional",
+      0.6,
+    );
+    expect(con.neto).toBe(sin.neto);
+    expect(con.totalCompartido).toBe(sin.totalCompartido);
+    expect(con.sinAtribuir).toBe(0);
+    expect(con.entreDos).toBe(1);
+    expect(con.entreDosMonto).toBe(80_000);
+  });
+
   it("ignora gastos no compartidos e ingresos", () => {
     const l = liquidarMes(
       [
