@@ -1,0 +1,30 @@
+# Dependabot abre PRs con las actualizaciones; el CI (calidad.yml) las
+# verifica antes de fusionar. Van contra main, que es la rama protegida.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Bogota
+    # Las parches y menores de desarrollo llegan juntas en un solo PR para no
+    # llenar la lista; las mayores van solas porque pueden romper algo.
+    groups:
+      desarrollo:
+        dependency-type: development
+        update-types: [minor, patch]
+      produccion:
+        dependency-type: production
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Bogota
+    groups:
+      acciones:
+        patterns: ["*"]

@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useHogar } from "@/contexts/HogarContext";
 import { useMoneda } from "@/hooks/useMoneda";
-import type { Finanzas } from "@/lib/calculos";
+import { poderAdquisitivo, valorFuturo, type Finanzas } from "@/lib/calculos";
 import { compraConTarjeta, costoDeDeudas } from "@/lib/credito";
 import { gastosHormiga } from "@/lib/habitos";
 import { rentabilidad } from "@/lib/patrimonio";
@@ -25,13 +25,6 @@ interface Leccion {
   idea: ReactNode;
   conSusNumeros: ReactNode;
   hacer: ReactNode;
-}
-
-/** Valor futuro de aportar `m` cada mes durante `anios` a una tasa anual real. */
-function valorFuturo(m: number, anualPct: number, anios: number): number {
-  const i = Math.pow(1 + anualPct / 100, 1 / 12) - 1;
-  const n = anios * 12;
-  return i === 0 ? m * n : m * ((Math.pow(1 + i, n) - 1) / i);
 }
 
 /**
@@ -149,7 +142,7 @@ export function Lecciones({ f, actual, inflacion }: { f: Finanzas; actual: numbe
         conSusNumeros: (
           <>
             {$(fondo)} guardados sin rendimiento, con inflación del {String(inflacion).replace(".", ",")} %, en cinco años
-            comprarían lo que hoy compran <b>{$(fondo / Math.pow(1 + inflacion / 100, 5))}</b>.
+            comprarían lo que hoy compran <b>{$(poderAdquisitivo(fondo, inflacion, 5))}</b>.
           </>
         ),
         hacer: (

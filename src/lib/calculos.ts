@@ -25,6 +25,25 @@ export function gastoMensual(g: Pick<GastoPresupuesto, "monto" | "frecuencia">):
   return Number(g.monto) * (MULTIPLICADOR_FRECUENCIA[g.frecuencia] ?? 1);
 }
 
+// ---- tiempo y dinero ------------------------------------------------------
+
+/**
+ * Cuánto suma aportar `aporte` cada mes durante `anios`, a una tasa efectiva
+ * anual (en %). Con tasa 0 es la suma simple de los aportes: la fórmula
+ * general divide por la tasa mensual, y antes la copia del oráculo no cuidaba
+ * ese caso y devolvía NaN.
+ */
+export function valorFuturo(aporte: number, anualPct: number, anios: number): number {
+  const i = Math.pow(1 + anualPct / 100, 1 / 12) - 1;
+  const n = anios * 12;
+  return i === 0 ? aporte * n : aporte * ((Math.pow(1 + i, n) - 1) / i);
+}
+
+/** Lo que podrá comprar `monto` dentro de `anios`, en pesos de hoy, con una inflación anual (en %). */
+export function poderAdquisitivo(monto: number, inflacionPct: number, anios: number): number {
+  return monto / Math.pow(1 + inflacionPct / 100, anios);
+}
+
 // ---- qué clase de gasto es un movimiento ----------------------------------
 // Hay dos criterios distintos y los dos hacen falta; antes cada módulo escribía
 // el suyo a mano y uno de ellos, en hábitos, se llamaba "corriente" aunque era
