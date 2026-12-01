@@ -35,3 +35,18 @@ export function mesContable(m: Atribuible, corte: number | null | undefined): st
 export function atribuidoAOtroMes(m: Atribuible, corte: number | null | undefined): boolean {
   return mesContable(m, corte) !== m.fecha.slice(0, 7);
 }
+
+/**
+ * Lo que entró en otro mes calendario pero cuenta para este: el salario de
+ * fin de mes que el corte pasa al mes siguiente, o un ingreso movido a mano.
+ * El balance lo nombra aparte porque, sin esa pista, el ingreso del mes no
+ * coincide con sumar las quincenas que tienen fecha de este mes.
+ */
+export function ingresoDeOtroMes(
+  delMes: Array<Atribuible & Pick<Movimiento, "monto">>,
+  corte: number | null | undefined,
+): number {
+  return delMes
+    .filter((m) => m.clase === "ingreso" && atribuidoAOtroMes(m, corte))
+    .reduce((s, m) => s + Number(m.monto), 0);
+}
