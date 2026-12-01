@@ -233,10 +233,6 @@ La función es `SECURITY DEFINER` a propósito: sin eso, la política de la tabl
 
 - **Adjuntar soportes.** Supabase Storage permitiría colgarle una foto del recibo
   a cada movimiento.
-- **Más pruebas.** Varios módulos de `src/lib/` todavía no tienen; la lista de
-  los que sí está en [`CLAUDE.md`](CLAUDE.md#pruebas).
-- **Fórmulas que siguen en pantallas.** Metas, Patrimonio, Proyección y Hábitos
-  calculan algunas cifras dentro del componente; deben pasar a `src/lib/`.
 - **Capturas.** Este README todavía no muestra la app.
 
 ---

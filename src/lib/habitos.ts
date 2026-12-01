@@ -294,3 +294,19 @@ export function pagosQueSeRepiten(movimientos: Movimiento[], hasta?: string): Pa
   }
   return salida.sort((a, b) => b.mensual - a.mensual);
 }
+
+/**
+ * A dónde llegaría el gasto de un mes al ritmo de hoy. Un mes en curso va a
+ * medias: se proyecta por los días que lleva. Un mes que ya terminó es su
+ * total tal cual.
+ *
+ * @param mes "YYYY-MM" del gasto.
+ * @param hoy "YYYY-MM-DD" de hoy.
+ */
+export function proyectarAlCierre(total: number, mes: string, hoy: string): number {
+  if (mes !== hoy.slice(0, 7)) return total;
+  const [anio, numMes] = mes.split("-").map(Number);
+  const diasDelMes = new Date(anio, numMes, 0).getDate();
+  const diaHoy = Number(hoy.slice(8, 10));
+  return (total / diaHoy) * diasDelMes;
+}

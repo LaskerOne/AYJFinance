@@ -172,3 +172,19 @@ export function horizonteDeMetas(metas: Meta[]): MetaConHorizonte[] {
     return { meta: m, meses, horizonte };
   });
 }
+
+/**
+ * El capital que trabaja para la libertad financiera: lo que tienen en
+ * activos líquidos, invertidos y de retiro, y lo que les aportan cada mes.
+ * Los bienes (casa, carro) no cuentan: no se pueden vender poco a poco para
+ * vivir de ellos.
+ */
+export function capitalInvertible(
+  activos: Array<Pick<Activo, "tipo" | "valor" | "aporte_mensual">>,
+): { valor: number; aporteMensual: number } {
+  const invertibles = activos.filter((a) => TIPOS_ACTIVO[a.tipo].grupo !== "bienes");
+  return {
+    valor: invertibles.reduce((s, a) => s + Number(a.valor), 0),
+    aporteMensual: invertibles.reduce((s, a) => s + Number(a.aporte_mensual), 0),
+  };
+}

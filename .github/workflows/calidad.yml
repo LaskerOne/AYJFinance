@@ -42,7 +42,8 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          # La misma versión que .nvmrc: el CI y el equipo local no se separan.
+          node-version-file: .nvmrc
           cache: npm
 
       # `ci` y no `install`: respeta el package-lock al pie de la letra y
@@ -59,8 +60,8 @@ jobs:
       - name: Pruebas
         run: npm test
 
-      # El build repite el typecheck (está dentro del script), pero
-      # además confirma que Vite empaqueta: un import roto que tsc deja
-      # pasar aparece aquí.
+      # El mismo build que corre Vercel (vercel.json → npm run build): si
+      # aquí pasa, el despliegue también. Repite el typecheck, que es barato,
+      # y confirma que Vite empaqueta.
       - name: Build
-        run: npx vite build
+        run: npm run build

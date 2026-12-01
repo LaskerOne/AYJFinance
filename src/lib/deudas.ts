@@ -185,3 +185,37 @@ export function conAbonoUnico(deudas: Deuda[], monto: number, estrategia: Estrat
   }
   return deudas.map((d) => (ajustes.has(d.id) ? { ...d, saldo: ajustes.get(d.id)! } : d));
 }
+
+export interface EfectoAbono {
+  /** false si no hay deuda o alguno de los dos planes nunca termina de pagar. */
+  comparable: boolean;
+  /** Meses hasta quedar sin deudas con el abono de hoy y con el adicional. */
+  mesesActual: number;
+  mesesConAdicional: number;
+  mesesGanados: number;
+  interesesEvitados: number;
+}
+
+/**
+ * Qué cambia en el plan de deudas si a lo que ya abonan cada mes le suman
+ * `adicional`: cuántos meses antes terminan y cuántos intereses dejan de
+ * pagar. Es la cifra que convierte un recorte de gastos en algo concreto.
+ */
+export function efectoDeAbonar(
+  deudas: Deuda[],
+  abonoActual: number,
+  adicional: number,
+  estrategia: EstrategiaDeuda,
+): EfectoAbono {
+  const hayDeuda = deudas.some((d) => Number(d.saldo) > 0);
+  const actual = simularDeudas(deudas, abonoActual, estrategia, true);
+  const conAdicional = simularDeudas(deudas, abonoActual + adicional, estrategia, true);
+  const comparable = hayDeuda && !actual.estancado && !conAdicional.estancado;
+  return {
+    comparable,
+    mesesActual: actual.meses,
+    mesesConAdicional: conAdicional.meses,
+    mesesGanados: comparable ? Math.max(0, actual.meses - conAdicional.meses) : 0,
+    interesesEvitados: comparable ? Math.max(0, actual.intereses - conAdicional.intereses) : 0,
+  };
+}

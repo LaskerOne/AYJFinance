@@ -9,8 +9,8 @@ import { useFinanzas } from "@/hooks/useFinanzas";
 import { useHormigas } from "@/hooks/useHormigas";
 import { useMoneda } from "@/hooks/useMoneda";
 import { mesSiguiente } from "@/lib/contable";
-import { simularDeudas } from "@/lib/deudas";
-import { pagosQueSeRepiten, tendenciaHormiga } from "@/lib/habitos";
+import { efectoDeAbonar } from "@/lib/deudas";
+import { pagosQueSeRepiten, proyectarAlCierre, tendenciaHormiga } from "@/lib/habitos";
 import { aNumero, enMeses, hoyISO, nombrePeriodo, porcentaje } from "@/lib/formato";
 import css from "./Habitos.module.css";
 
@@ -48,7 +48,7 @@ export function Habitos() {
   const [anio, numMes] = mes.split("-").map(Number);
   const diasDelMes = new Date(anio, numMes, 0).getDate();
   const diaHoy = Number(hoy.slice(8, 10));
-  const proyectado = enCurso ? (h.total / diaHoy) * diasDelMes : h.total;
+  const proyectado = proyectarAlCierre(h.total, mes, hoy);
   const tendencia = tendenciaHormiga(serie, mes, proyectado);
 
   const libera = (proyectado * recorte) / 100;
@@ -56,16 +56,11 @@ export function Habitos() {
   const abonoActual = Number(hogar?.abono_extra ?? 0);
   const hayDeuda = deudas.some((d) => Number(d.saldo) > 0);
 
-  const { actual, conRecorte } = useMemo(
-    () => ({
-      actual: simularDeudas(deudas, abonoActual, estrategia, true),
-      conRecorte: simularDeudas(deudas, abonoActual + libera, estrategia, true),
-    }),
+  const efecto = useMemo(
+    () => efectoDeAbonar(deudas, abonoActual, libera, estrategia),
     [deudas, abonoActual, libera, estrategia],
   );
-  const comparable = hayDeuda && !actual.estancado && !conRecorte.estancado;
-  const mesesGanados = comparable ? Math.max(0, actual.meses - conRecorte.meses) : 0;
-  const interesesEvitados = comparable ? Math.max(0, actual.intereses - conRecorte.intereses) : 0;
+  const { comparable, mesesGanados, interesesEvitados } = efecto;
 
   const totalRepetidos = repetidos.reduce((s, r) => s + r.mensual, 0);
 
@@ -226,7 +221,7 @@ export function Habitos() {
                       etiqueta: "Libres de deudas antes",
                       valor: comparable ? enMeses(mesesGanados) : "—",
                       detalle: comparable
-                        ? `Si se abonan a la deuda: ${enMeses(conRecorte.meses)} en vez de ${enMeses(actual.meses)}`
+                        ? `Si se abonan a la deuda: ${enMeses(efecto.mesesConAdicional)} en vez de ${enMeses(efecto.mesesActual)}`
                         : "El plan actual no baja el saldo",
                       tono: "positivo",
                     },

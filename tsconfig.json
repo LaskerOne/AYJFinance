@@ -19,9 +19,10 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedIndexedAccess": false,
 
-    "baseUrl": ".",
+    // Sin baseUrl: TypeScript 6 lo marca obsoleto y la 7 lo quita. Desde la
+    // 4.1, "paths" se resuelve relativo a este archivo sin necesitarlo.
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["src"],

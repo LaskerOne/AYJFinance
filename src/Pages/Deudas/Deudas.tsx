@@ -11,6 +11,7 @@ import { useMoneda } from "@/hooks/useMoneda";
 import { useFinanzas } from "@/hooks/useFinanzas";
 import { simularDeudas, ordenarPorEstrategia, tasaMensual } from "@/lib/deudas";
 import { aNumero, dentroDe, enMeses, porcentaje } from "@/lib/formato";
+import { NOMBRE_ESTRATEGIA } from "@/models/dominio";
 import { CuantoAbonar } from "./components/CuantoAbonar";
 import css from "./Deudas.module.css";
 
@@ -207,10 +208,10 @@ export function Deudas() {
                 </>
               ) : (
                 <>
-                  Con sus números, <b>{estrategia === "avalancha" ? "avalancha" : "bola de nieve"}</b>{" "}
+                  Con sus números, <b>{NOMBRE_ESTRATEGIA[estrategia]}</b>{" "}
                   termina en <b>{enMeses(plan.meses)}</b> pagando{" "}
                   <b>{$(plan.intereses)}</b> de intereses. Con{" "}
-                  {otra === "avalancha" ? "avalancha" : "bola de nieve"} serían{" "}
+                  {NOMBRE_ESTRATEGIA[otra]} serían{" "}
                   <b>{enMeses(planOtra.meses)}</b> y <b>{$(planOtra.intereses)}</b> —{" "}
                   {plan.intereses <= planOtra.intereses
                     ? `${$(planOtra.intereses - plan.intereses)} más.`
@@ -228,7 +229,7 @@ export function Deudas() {
               ) : (
                 <>
                   Las dos estrategias no coinciden: con{" "}
-                  {estrategia === "avalancha" ? "avalancha" : "bola de nieve"} va primero{" "}
+                  {NOMBRE_ESTRATEGIA[estrategia]} va primero{" "}
                   <b>{primera?.nombre || "la primera"}</b>, y con la otra iría{" "}
                   <b>{primeraOtra?.nombre || "otra"}</b>. La número <b>1</b> de la lista es a la
                   que hay que echarle todo lo que sobre.

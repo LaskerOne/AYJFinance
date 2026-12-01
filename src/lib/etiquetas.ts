@@ -64,7 +64,16 @@ const ETIQUETAS: Array<[string, string[]]> = [
   ],
 ];
 
+/*
+ * Palabras que empiezan como una raíz pero no son esa costumbre. Las raíces
+ * largas aceptan prefijos (para atrapar "hamburguesería" con "hamburgues"),
+ * y sin esta lista "tacones" caía en comidas por "taco", "polarizadas" en
+ * licor por "pola" y "tintorería" en café por "tinto".
+ */
+const NO_SON = ["tacon", "polariz", "tintor"];
+
 function encaja(palabra: string, raiz: string): boolean {
+  if (NO_SON.some((n) => palabra.startsWith(n))) return false;
   // Raíces cortas piden palabra exacta: "pan" no debe atrapar "pantalones".
   return raiz.length >= 4 ? palabra === raiz || palabra.startsWith(raiz) : palabra === raiz;
 }

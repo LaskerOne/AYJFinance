@@ -6,8 +6,7 @@ import { useHogar } from "@/contexts/HogarContext";
 import { useFinanzas } from "@/hooks/useFinanzas";
 import { useMoneda } from "@/hooks/useMoneda";
 import { aNumero, dentroDe, enMeses } from "@/lib/formato";
-import { libertadFinanciera, proyectarPatrimonio } from "@/lib/patrimonio";
-import { TIPOS_ACTIVO } from "@/models/dominio";
+import { capitalInvertible, libertadFinanciera, proyectarPatrimonio } from "@/lib/patrimonio";
 import css from "../Patrimonio.module.css";
 
 /**
@@ -37,12 +36,7 @@ export function Futuro({ inflacion }: { inflacion: number }) {
   ];
 
   // Libertad financiera: con el gasto de vida (las deudas ya no estarían).
-  const invertible = activos
-    .filter((a) => TIPOS_ACTIVO[a.tipo].grupo !== "bienes")
-    .reduce((s, a) => s + Number(a.valor), 0);
-  const aportes = activos
-    .filter((a) => TIPOS_ACTIVO[a.tipo].grupo !== "bienes")
-    .reduce((s, a) => s + Number(a.aporte_mensual), 0);
+  const { valor: invertible, aporteMensual: aportes } = capitalInvertible(activos);
   const [retiro, setRetiro] = useState(4);
   const [renta, setRenta] = useState(4);
   const [ahorro, setAhorro] = useState<number | null>(null);

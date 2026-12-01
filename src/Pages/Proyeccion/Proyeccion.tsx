@@ -5,7 +5,7 @@ import { Cifra } from "@/components/ui/Cifra";
 import { Estado } from "@/components/ui/Etiqueta";
 import { useHogar } from "@/contexts/HogarContext";
 import { useMoneda } from "@/hooks/useMoneda";
-import { proyectarFlujo, provisiones, sinMesDePago } from "@/lib/proyeccion";
+import { proyectarFlujo, provisiones, resumenDelFlujo, sinMesDePago } from "@/lib/proyeccion";
 import { Calendario } from "./components/Calendario";
 import { Provisiones } from "./components/Provisiones";
 import { PlanPrima } from "./components/PlanPrima";
@@ -29,10 +29,10 @@ export function Proyeccion() {
   const listaProvisiones = useMemo(() => provisiones(gastos), [gastos]);
   const faltanMes = sinMesDePago(ingresos, gastos);
 
-  const final = meses[meses.length - 1]?.acumulado ?? 0;
-  const enRojo = meses.filter((m) => m.neto < 0).length;
-  const peor = meses.reduce((p, m) => (m.neto < p.neto ? m : p), meses[0]);
-  const aportesAnio = meses.reduce((s, m) => s + m.aportes, 0);
+  const { final, mesesEnRojo: enRojo, peor, aportes: aportesAnio } = useMemo(
+    () => resumenDelFlujo(meses),
+    [meses],
+  );
 
   return (
     <>

@@ -4,6 +4,7 @@ import {
   esPeriodico,
   esPuntual,
   faltaMesDePago,
+  resumenDelFlujo,
   sinMesDePago,
   tocaEnMes,
 } from "@/lib/proyeccion";
@@ -82,5 +83,43 @@ describe("sinMesDePago", () => {
       gasto({ frecuencia: "quincenal" }),
     ];
     expect(sinMesDePago(ingresos, gastos)).toBe(2);
+  });
+});
+
+describe("resumenDelFlujo", () => {
+  const mes = (periodo: string, neto: number, acumulado: number, aportes = 0) => ({
+    periodo,
+    nombre: periodo,
+    ingresos: 0,
+    gastos: 0,
+    cuotas: 0,
+    aportes,
+    neto,
+    acumulado,
+    eventos: [],
+  });
+
+  it("toma el acumulado del último mes, cuenta los meses en rojo y suma los aportes", () => {
+    const r = resumenDelFlujo([
+      mes("2026-01", 500, 500, 100),
+      mes("2026-02", -800, -300, 100),
+      mes("2026-03", -200, -500, 100),
+      mes("2026-04", 900, 400, 100),
+    ]);
+    expect(r.final).toBe(400);
+    expect(r.mesesEnRojo).toBe(2);
+    expect(r.peor?.periodo).toBe("2026-02");
+    expect(r.aportes).toBe(400);
+  });
+
+  it("el peor mes nunca tiene un neto mayor que otro mes, y en empate gana el primero", () => {
+    const meses = [mes("a", 3, 0), mes("b", -1, 0), mes("c", 7, 0), mes("d", -1, 0)];
+    const { peor } = resumenDelFlujo(meses);
+    for (const m of meses) expect(peor!.neto).toBeLessThanOrEqual(m.neto);
+    expect(peor?.periodo).toBe("b");
+  });
+
+  it("sin meses no falla: final cero y sin peor mes", () => {
+    expect(resumenDelFlujo([])).toEqual({ final: 0, mesesEnRojo: 0, peor: null, aportes: 0 });
   });
 });
