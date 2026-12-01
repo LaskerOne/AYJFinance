@@ -47,7 +47,7 @@ export function Oraculo() {
   const [filtro, setFiltro] = useState<Filtro>("todo");
   const [indice, setIndice] = useState(0);
   const [pensando, setPensando] = useState(false);
-  const temporizador = useRef<number>();
+  const temporizador = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(temporizador.current), []);
 
   const adoptados = new Set(decisiones.filter((d) => d.periodo.startsWith(mes) && d.origen).map((d) => d.origen));
