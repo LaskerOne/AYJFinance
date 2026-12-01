@@ -148,12 +148,25 @@ function detalleDeError(e: unknown): string {
   return "No se pudo abrir el hogar";
 }
 
+/*
+ * El estado del hogar pertenece a un usuario. Con `key` por usuario, React lo
+ * descarta entero cuando cambia quien entró (o cuando sale): antes el efecto
+ * de arranque lo vaciaba a mano con varios setState, que es justo lo que el
+ * compilador de React marca como renders en cascada.
+ */
 export function HogarProvider({ children }: { children: ReactNode }) {
+  const { usuario } = useSesion();
+  return <HogarDelUsuario key={usuario?.id ?? "sin-sesion"}>{children}</HogarDelUsuario>;
+}
+
+function HogarDelUsuario({ children }: { children: ReactNode }) {
   const { usuario, correo } = useSesion();
+  const usuarioId = usuario?.id ?? null;
   const [hogar, setHogar] = useState<Hogar | null>(null);
   const [perfiles, setPerfiles] = useState<Perfil[]>([]);
   const [filas, setFilas] = useState<Filas>(VACIO);
-  const [cargando, setCargando] = useState(true);
+  // Sin sesión no hay nada que cargar; con sesión, se arranca cargando.
+  const [cargando, setCargando] = useState(usuarioId !== null);
   const [error, setError] = useState("");
   const [errorEscritura, setErrorEscritura] = useState("");
   const [enVivo, setEnVivo] = useState(false);
@@ -210,23 +223,16 @@ export function HogarProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // ---- arranque: resolver hogar y traer datos --------------------------
+  // Depende del id y no del objeto `usuario`: Supabase entrega un objeto
+  // nuevo en cada renovación del token, y antes eso recargaba todo el hogar.
   useEffect(() => {
-    if (!usuario) {
-      setHogar(null);
-      setFilas(VACIO);
-      setPerfiles([]);
-      setCargando(false);
-      hogarRef.current = null;
-      return;
-    }
+    if (!usuarioId) return;
 
     let vivo = true;
-    setCargando(true);
-    setError("");
 
     (async () => {
       try {
-        const h = await obtenerOCrearHogar(usuario.id, correo);
+        const h = await obtenerOCrearHogar(usuarioId, correo);
         if (!vivo) return;
         setHogar(h);
         hogarRef.current = h.id;
@@ -245,7 +251,7 @@ export function HogarProvider({ children }: { children: ReactNode }) {
     return () => {
       vivo = false;
     };
-  }, [usuario, correo, cargarTodo]);
+  }, [usuarioId, correo, cargarTodo]);
 
   // ---- tiempo real: un solo canal para todo el hogar -------------------
   useEffect(() => {

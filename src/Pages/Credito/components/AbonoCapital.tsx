@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { CampoMoneda } from "@/components/ui/CampoMoneda";
 import { Estado } from "@/components/ui/Etiqueta";
 import { useHogar } from "@/contexts/HogarContext";
@@ -20,10 +20,9 @@ export function AbonoCapital() {
   const [abono, setAbono] = useState(1_000_000);
 
   const deuda = vivas.find((d) => d.id === id) ?? vivas[0];
-  const c = useMemo(
-    () => (deuda ? compararAbono(deuda, Math.min(abono, Number(deuda.saldo))) : null),
-    [deuda, abono],
-  );
+  // Sin useMemo: `deuda` sale de un filter que se rehace en cada render, así
+  // que la memoria nunca acertaba, y simular un solo crédito es barato.
+  const c = deuda ? compararAbono(deuda, Math.min(abono, Number(deuda.saldo))) : null;
 
   if (!deuda || !c) {
     return null;

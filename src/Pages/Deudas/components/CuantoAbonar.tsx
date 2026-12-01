@@ -26,11 +26,13 @@ export function CuantoAbonar({ abono, onUsar }: { abono: number; onUsar: (monto:
   const plan = useMemo(() => {
     const sim = simularDeudas(deudas, abono, estrategia, true);
     const nombre = new Map(deudas.map((d) => [d.id, d.nombre || "Sin nombre"]));
-    let mes = hoyISO().slice(0, 7);
+    // El mes i del plan: el actual y los siguientes, uno por fila.
+    const meses = sim.abonos
+      .slice(0, MESES_PLAN)
+      .reduce<string[]>((lista, _, i) => [...lista, i === 0 ? hoyISO().slice(0, 7) : mesSiguiente(lista[i - 1])], []);
     return sim.abonos.slice(0, MESES_PLAN).map((delMes, i) => {
-      if (i > 0) mes = mesSiguiente(mes);
       return {
-        mes,
+        mes: meses[i],
         destinos: delMes.map((a) => ({ nombre: nombre.get(a.id) ?? "", monto: a.monto })),
         total: delMes.reduce((s, a) => s + a.monto, 0),
         saldo: sim.serie[i + 1] ?? 0,

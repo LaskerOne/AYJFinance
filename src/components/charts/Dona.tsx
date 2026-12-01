@@ -59,15 +59,19 @@ export function Dona({ datos, total, titulo = "Distribución" }: Props) {
     );
   }
 
-  let angulo = -Math.PI / 2;
-  const porciones = datos.map((d) => {
-    const barrido = (d.monto / total) * Math.PI * 2;
-    const hueco = datos.length > 1 ? SEPARACION / 2 : 0;
-    const a0 = angulo + hueco;
-    const a1 = Math.max(angulo + barrido - hueco, angulo + hueco + 0.004);
-    angulo += barrido;
-    return { ...d, d: arco(a0, a1) };
-  });
+  // Cada porción arranca donde terminó la anterior. Se lleva en el reduce y
+  // no en una variable de afuera: el compilador de React no deja reasignar
+  // una variable del render desde un callback.
+  const hueco = datos.length > 1 ? SEPARACION / 2 : 0;
+  const { porciones } = datos.reduce(
+    (acc, d) => {
+      const barrido = (d.monto / total) * Math.PI * 2;
+      const a0 = acc.angulo + hueco;
+      const a1 = Math.max(acc.angulo + barrido - hueco, acc.angulo + hueco + 0.004);
+      return { angulo: acc.angulo + barrido, porciones: [...acc.porciones, { ...d, d: arco(a0, a1) }] };
+    },
+    { angulo: -Math.PI / 2, porciones: [] as Array<(typeof datos)[number] & { d: string }> },
+  );
 
   return (
     <div className={css.marco} ref={contenedor}>

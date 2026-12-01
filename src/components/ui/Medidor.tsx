@@ -25,14 +25,14 @@ export function Medidor({
   etiqueta: string;
 }) {
   const pos = (v: number) => Math.max(0, Math.min(1, (v - min) / (max - min))) * 100;
-  let desde = min;
 
   return (
     <div className={css.medidor} role="img" aria-label={etiqueta}>
       <div className={css.riel}>
         {zonas.map((z, i) => {
+          // Cada zona empieza donde terminó la anterior.
+          const desde = i === 0 ? min : zonas[i - 1].hasta;
           const ancho = pos(Math.min(z.hasta, max)) - pos(desde);
-          desde = z.hasta;
           return ancho > 0 ? (
             <span key={i} className={css.zona} data-tono={z.tono} style={{ width: `${ancho}%` }} />
           ) : null;
