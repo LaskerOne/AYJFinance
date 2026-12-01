@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  capitalDeLaCuota,
   conAbonoUnico,
   efectoDeAbonar,
   mesEnQueBajaDe,
@@ -198,5 +199,23 @@ describe("efectoDeAbonar", () => {
       mesesGanados: 0,
       interesesEvitados: 0,
     });
+  });
+});
+
+describe("capitalDeLaCuota", () => {
+  it("baja el saldo en lo que queda después del interés del mes", () => {
+    // 12 % E.A. ≈ 0,9489 % mensual: sobre 1.000.000 son ≈ 9.489 de interés.
+    const capital = capitalDeLaCuota({ saldo: 1_000_000, tasa_ea: 12 }, 100_000);
+    expect(capital).toBe(Math.round(100_000 - 1_000_000 * (Math.pow(1.12, 1 / 12) - 1)));
+  });
+
+  it("nunca es negativo ni mayor que el saldo", () => {
+    expect(capitalDeLaCuota({ saldo: 10_000_000, tasa_ea: 30 }, 50_000)).toBe(0);
+    expect(capitalDeLaCuota({ saldo: 80_000, tasa_ea: 0 }, 100_000)).toBe(80_000);
+    expect(capitalDeLaCuota({ saldo: 0, tasa_ea: 20 }, 100_000)).toBe(0);
+  });
+
+  it("sin interés, todo lo pagado es capital", () => {
+    expect(capitalDeLaCuota({ saldo: 425_000, tasa_ea: 0 }, 100_000)).toBe(100_000);
   });
 });

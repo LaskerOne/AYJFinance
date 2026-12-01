@@ -1,4 +1,4 @@
-import type { GastoPresupuesto, Movimiento } from "@/models/dominio";
+import type { Deuda, GastoPresupuesto, Movimiento } from "@/models/dominio";
 import { gastoMensual } from "@/lib/calculos";
 import { esPuntual, faltaMesDePago, tocaEnMes } from "@/lib/proyeccion";
 
@@ -101,4 +101,59 @@ export function fijosDelMes(
   );
 
   return { fijos: lista, sinMes };
+}
+
+export interface CuotaDelMes {
+  deuda: Deuda;
+  /** Cuota más seguro y cuota de manejo: lo que sale de la cuenta. */
+  monto: number;
+  /** Fecha propuesta (YYYY-MM-DD): su día de pago, o hoy / el día 1. */
+  fecha: string;
+  /** El movimiento que la pagó, si ya está. */
+  registrado: Movimiento | null;
+  /** Un gasto anotado a mano que parece ser esta cuota (antes de existir el
+   *  registro desde Pagos del mes se anotaban así): mismo mes, sin vínculo, y
+   *  el nombre de la deuda en el concepto o el mismo monto. */
+  parecido: Movimiento | null;
+}
+
+/**
+ * Las cuotas que tocan en un mes, para registrarlas desde Pagos del mes como
+ * los fijos. Quedan fuera las deudas ya pagadas, las que no tienen cuota y
+ * las que se descuentan por nómina, que nunca pasan por la cuenta.
+ */
+export function cuotasDelMes(deudas: Deuda[], movimientos: Movimiento[], periodo: string, hoy: string): CuotaDelMes[] {
+  const delMes = movimientos.filter((m) => m.fecha.startsWith(periodo) && m.clase === "gasto");
+  // Como en los fijos: un movimiento a mano solo se lo queda una cuota.
+  const reclamados = new Set<string>();
+  return deudas
+    .filter((d) => !d.descuento_nomina && Number(d.cuota) > 0)
+    .map((d): CuotaDelMes => {
+      const registrado = delMes.find((m) => m.deuda_id === d.id) ?? null;
+      const monto = Number(d.cuota) + Number(d.seguro_mensual ?? 0) + Number(d.cuota_manejo ?? 0);
+      let parecido: Movimiento | null = null;
+      if (!registrado) {
+        const nombre = normalizar(d.nombre);
+        parecido =
+          delMes.find((m) => {
+            if (m.deuda_id || m.gasto_id || m.pendiente_id || reclamados.has(m.id)) return false;
+            const concepto = normalizar(m.concepto);
+            const mismoNombre = nombre.length >= 3 && concepto.includes(nombre);
+            const mismoMonto = Math.abs(Number(m.monto) - monto) <= monto * 0.01;
+            return mismoNombre || mismoMonto;
+          }) ?? null;
+        if (parecido) reclamados.add(parecido.id);
+      }
+      const dia = d.dia_pago ?? (hoy.startsWith(periodo) ? Number(hoy.slice(8, 10)) : 1);
+      return { deuda: d, monto, fecha: fechaDelMes(periodo, dia), registrado, parecido };
+    })
+    // Una deuda saldada desaparece, salvo que su última cuota se haya
+    // registrado este mes: esa sigue a la vista, con su ✓.
+    .filter((c) => Number(c.deuda.saldo) > 0.5 || c.registrado)
+    .sort(
+      (x, y) =>
+        Number(Boolean(x.registrado)) - Number(Boolean(y.registrado)) ||
+        x.fecha.localeCompare(y.fecha) ||
+        x.deuda.orden - y.deuda.orden,
+    );
 }

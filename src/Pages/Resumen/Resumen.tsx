@@ -23,15 +23,17 @@ export function Resumen() {
   const { movimientos } = useHogar();
 
   const esteMes = movimientos.filter((m) => m.fecha.slice(0, 7) === new Date().toISOString().slice(0, 7));
+  // Las cuotas registradas no son gasto del presupuesto (f.gastos no las
+  // incluye): compararlas contra él inflaría el ejecutado.
   const gastadoEsteMes = esteMes
-    .filter((m) => m.clase === "gasto")
+    .filter((m) => m.clase === "gasto" && !m.deuda_id)
     .reduce((s, m) => s + Number(m.monto), 0);
 
   // Gasto acumulado día a día del mes corriente, para el gráfico del héroe.
   const diasCorridos = Math.max(2, new Date().getDate());
   const porDia = Array.from({ length: diasCorridos }, () => 0);
   for (const m of esteMes) {
-    if (m.clase !== "gasto") continue;
+    if (m.clase !== "gasto" || m.deuda_id) continue;
     const dia = Number(m.fecha.slice(8, 10));
     if (dia >= 1 && dia <= diasCorridos) porDia[dia - 1] += Number(m.monto);
   }
@@ -88,7 +90,7 @@ export function Resumen() {
           {
             etiqueta: "Gastado este mes",
             valor: <Cifra valor={gastadoEsteMes} formato={$} />,
-            detalle: `En ${esteMes.filter((m) => m.clase === "gasto").length} movimientos`,
+            detalle: `En ${esteMes.filter((m) => m.clase === "gasto" && !m.deuda_id).length} movimientos`,
             tono: gastadoEsteMes <= f.gastos ? "neutro" : "negativo",
           },
           {

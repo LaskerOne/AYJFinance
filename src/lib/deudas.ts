@@ -5,6 +5,18 @@ export function tasaMensual(efectivaAnual: number): number {
   return Math.pow(1 + Number(efectivaAnual) / 100, 1 / 12) - 1;
 }
 
+/**
+ * Cuánto de una cuota pagada baja el saldo: lo que queda después del interés
+ * del mes sobre el saldo actual. Nunca negativo (una cuota que no alcanza el
+ * interés no abona nada) ni mayor que el saldo (la última cuota lo deja en
+ * cero, no en negativo).
+ */
+export function capitalDeLaCuota(d: Pick<Deuda, "saldo" | "tasa_ea">, pagado: number): number {
+  const saldo = Math.max(0, Number(d.saldo));
+  const interes = saldo * tasaMensual(d.tasa_ea);
+  return Math.round(Math.min(saldo, Math.max(0, pagado - interes)));
+}
+
 interface DeudaSim {
   id: string;
   saldo: number;

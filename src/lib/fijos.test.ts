@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { gastoMensual } from "@/lib/calculos";
-import { fijosDelMes } from "@/lib/fijos";
+import { cuotasDelMes, fijosDelMes } from "@/lib/fijos";
 import type { GastoPresupuesto, Movimiento } from "@/models/dominio";
-import { gasto, movimiento } from "@/pruebas/fabricas";
+import { deuda, gasto, movimiento } from "@/pruebas/fabricas";
 
 const HOY = "2026-09-20";
 const PERIODO = "2026-09";
@@ -226,5 +226,50 @@ describe("fijosDelMes: orden y pureza", () => {
   it("es determinista: mismos datos, mismo resultado", () => {
     const gastos = [fijo({ id: "a", dia_pago: 4 }), fijo({ id: "b", frecuencia: "anual", mes_pago: 9, monto: 12_000 })];
     expect(fijosDelMes(gastos, [], PERIODO, HOY)).toEqual(fijosDelMes(gastos, [], PERIODO, HOY));
+  });
+});
+
+describe("cuotasDelMes", () => {
+  const deudas = [
+    deuda({ id: "nu", nombre: "Nu", saldo: 1_500_000, cuota: 300_000, dia_pago: 4, seguro_mensual: 5_000 }),
+    deuda({ id: "lib", nombre: "Libranza", saldo: 18_000_000, cuota: 733_000, dia_pago: 8, descuento_nomina: true }),
+    deuda({ id: "vieja", nombre: "Saldada", saldo: 0, cuota: 100_000 }),
+    deuda({ id: "sin", nombre: "Sin cuota", saldo: 500_000, cuota: 0 }),
+  ];
+
+  it("propone las cuotas que salen de la cuenta, con seguro y manejo, en su día de pago", () => {
+    const c = cuotasDelMes(deudas, [], PERIODO, HOY);
+    expect(c.map((x) => x.deuda.id)).toEqual(["nu"]);
+    expect(c[0].monto).toBe(305_000);
+    expect(c[0].fecha).toBe("2026-09-04");
+  });
+
+  it("marca como registrada la que tiene un movimiento atado a su deuda en el mes", () => {
+    const pago = movimiento({ id: "p", fecha: "2026-09-04", deuda_id: "nu", monto: 305_000 });
+    const otroMes = movimiento({ id: "q", fecha: "2026-08-04", deuda_id: "nu", monto: 305_000 });
+    expect(cuotasDelMes(deudas, [otroMes], PERIODO, HOY)[0].registrado).toBeNull();
+    expect(cuotasDelMes(deudas, [pago], PERIODO, HOY)[0].registrado?.id).toBe("p");
+  });
+
+  it("una deuda saldada con su última cuota registrada este mes sigue a la vista", () => {
+    const ultima = movimiento({ id: "u", fecha: "2026-09-10", deuda_id: "vieja", monto: 100_000 });
+    expect(cuotasDelMes(deudas, [ultima], PERIODO, HOY).map((x) => x.deuda.id)).toContain("vieja");
+  });
+});
+
+describe("cuotasDelMes: la cuota que ya anotaron a mano", () => {
+  const nu = deuda({ id: "nu", nombre: "Tarjeta Nu", saldo: 1_500_000, cuota: 300_000, dia_pago: 4 });
+
+  it("reconoce un gasto con el nombre de la deuda o el mismo monto, sin vínculo", () => {
+    const porNombre = movimiento({ id: "a", fecha: "2026-09-05", concepto: "Pago tarjeta nu", monto: 280_000 });
+    const porMonto = movimiento({ id: "b", fecha: "2026-09-05", concepto: "Pago", monto: 300_000 });
+    expect(cuotasDelMes([nu], [porNombre], PERIODO, HOY)[0].parecido?.id).toBe("a");
+    expect(cuotasDelMes([nu], [porMonto], PERIODO, HOY)[0].parecido?.id).toBe("b");
+  });
+
+  it("no propone lo que ya es de un fijo, de otra deuda o de otro mes", () => {
+    const deFijo = movimiento({ id: "c", fecha: "2026-09-05", monto: 300_000, gasto_id: "g1" });
+    const otroMes = movimiento({ id: "d", fecha: "2026-08-05", monto: 300_000 });
+    expect(cuotasDelMes([nu], [deFijo, otroMes], PERIODO, HOY)[0].parecido).toBeNull();
   });
 });

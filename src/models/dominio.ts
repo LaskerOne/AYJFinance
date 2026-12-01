@@ -272,6 +272,11 @@ export interface Movimiento {
   cuenta_para?: string | null;
   /** Pendiente del mes que este movimiento pagó. Ver migración 0017. */
   pendiente_id?: string | null;
+  /** Deuda cuya cuota pagó: sale de la cuenta pero no es gasto del
+   *  presupuesto, es cuota. Ver migración 0023. */
+  deuda_id?: string | null;
+  /** Parte de esa cuota que bajó el saldo (cuota − interés del mes). */
+  capital?: number | null;
   huella: string | null;
   nota: string;
   creado_en: string;

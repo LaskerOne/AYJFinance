@@ -58,3 +58,15 @@ describe("ideal", () => {
     expect(ideal(3_000_000, 5, 0)).toBe(0);
   });
 });
+
+describe("ritmoDelMes y las cuotas", () => {
+  it("una cuota pagada no cuenta en el ritmo: el presupuesto de gastos no la incluye", () => {
+    const r = ritmoDelMes(
+      [gasto("2026-12-04", 300_000, { deuda_id: "nu" }), gasto("2026-12-04", 50_000)],
+      "2026-12",
+      "2026-12-31",
+      1,
+    );
+    expect(r.porDia[3]).toBe(50_000);
+  });
+});

@@ -1,3 +1,4 @@
+import { esGastoCorriente } from "@/lib/calculos";
 import type { Movimiento } from "@/models/dominio";
 
 /**
@@ -36,7 +37,7 @@ export function ideal(presupuesto: number, dia: number, dias: number): number {
 }
 
 export function ritmoDelMes(
-  movimientos: Array<Pick<Movimiento, "clase" | "extraordinario" | "fecha" | "monto">>,
+  movimientos: Array<Pick<Movimiento, "clase" | "extraordinario" | "fecha" | "monto"> & Partial<Pick<Movimiento, "deuda_id">>>,
   mes: string,
   hoy: string,
   presupuesto: number,
@@ -48,7 +49,7 @@ export function ritmoDelMes(
 
   const porDia = Array.from({ length: dias }, () => 0);
   for (const mov of movimientos) {
-    if (mov.clase !== "gasto" || mov.extraordinario || !mov.fecha.startsWith(mes)) continue;
+    if (!esGastoCorriente(mov) || !mov.fecha.startsWith(mes)) continue;
     const dia = Number(mov.fecha.slice(8, 10));
     if (dia >= 1 && dia <= dias) porDia[dia - 1] += Number(mov.monto);
   }

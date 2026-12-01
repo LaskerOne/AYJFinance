@@ -6,11 +6,11 @@ import { Estado, Etiqueta } from "@/components/ui/Etiqueta";
 import { CampoMoneda } from "@/components/ui/CampoMoneda";
 import { SelectorPersona } from "@/components/ui/SelectorPersona";
 import { useHogar } from "@/contexts/HogarContext";
-import { useFinanzas } from "@/hooks/useFinanzas";
+import { useCuotasDelMes } from "@/hooks/useFijosDelMes";
 import { useMoneda } from "@/hooks/useMoneda";
 import { useCategorias } from "@/hooks/useCategorias";
 import { useConceptos } from "@/hooks/useConceptos";
-import { esGastoExtraordinario, gastoMensual, totalesPorClase } from "@/lib/calculos";
+import { esGastoCorriente, esGastoExtraordinario, gastoMensual, totalesPorClase } from "@/lib/calculos";
 import { categoriaSugerida } from "@/lib/categorizar";
 import { yaEsFrecuente } from "@/lib/conceptos";
 import { ritmoDelMes } from "@/lib/ritmo";
@@ -61,7 +61,7 @@ function sumarDias(iso: string, n: number): string {
 }
 
 export function Movimientos() {
-  const { movimientos, gastos, crear, editar, borrar, ladoDe, idA, hogar, reglas } = useHogar();
+  const { movimientos, gastos, deudas, crear, editar, borrar, ladoDe, idA, hogar, reglas } = useHogar();
   const corte = hogar?.corte_ingresos ?? null;
   const { $ } = useMoneda();
   const { opciones: opcionesCategoria, etiqueta: etiquetaCategoria } = useCategorias();
@@ -176,7 +176,7 @@ export function Movimientos() {
         .reduce((s, g) => s + gastoMensual(g), 0),
       ejecutado: delMes
         .filter(
-          (m) => m.clase === "gasto" && !m.extraordinario && m.categoria === categoria,
+          (m) => esGastoCorriente(m) && m.categoria === categoria,
         )
         .reduce((s, m) => s + Number(m.monto), 0),
     }));
@@ -196,7 +196,17 @@ export function Movimientos() {
   // cuenta que uno hace a mano: sumar las quincenas con fecha del mes y
   // restar todo lo que se pagó, cuotas incluidas.
   const ingresoAdelantado = useMemo(() => ingresoDeOtroMes(delMes, corte), [delMes, corte]);
-  const { cuotas: cuotasDeudas } = useFinanzas();
+  const cuotasMes = useCuotasDelMes(mes);
+  const cuotasSinRegistrar = cuotasMes.filter((c) => !c.registrado).reduce((s, c) => s + c.monto, 0);
+
+  // Borrar una cuota devuelve al saldo de su deuda lo que le había bajado.
+  const borrarMovimiento = async (m: (typeof movimientos)[number]) => {
+    const ok = await borrar("movimientos", m.id);
+    const d = m.deuda_id ? deudas.find((x) => x.id === m.deuda_id) : undefined;
+    if (ok && d && Number(m.capital) > 0) {
+      await editar("deudas", d.id, { saldo: Number(d.saldo) + Number(m.capital) });
+    }
+  };
 
   const agregar = async (e: FormEvent) => {
     e.preventDefault();
@@ -253,8 +263,14 @@ export function Movimientos() {
           <dl className={css.desglose}>
             <dt>Entró</dt>
             <dd className="num">{$(ingresosMes)}</dd>
-            <dt>Salió en gastos anotados</dt>
+            <dt>Salió</dt>
             <dd className="num">−{$(gastosMes)}</dd>
+            {totalesMes.cuotas > 0 && (
+              <>
+                <dt className={css.desgloseSub}>de eso, cuotas de deudas</dt>
+                <dd className={`num ${css.desgloseSub}`}>{$(totalesMes.cuotas)}</dd>
+              </>
+            )}
           </dl>
           <span className={css.desglosePistas}>
             {ingresoAdelantado > 0 && (
@@ -264,10 +280,10 @@ export function Movimientos() {
                 cuenta para el mes que paga.
               </span>
             )}
-            {cuotasDeudas > 0 && (
+            {cuotasSinRegistrar > 0 && (
               <span>
-                Solo resta lo anotado aquí: las cuotas de las deudas ({$(cuotasDeudas)} al mes) no
-                salen si no las anotan como gasto.
+                Faltan {$(cuotasSinRegistrar)} en cuotas por registrar: cuando las marquen en Pagos
+                del mes, salen aquí y bajan el saldo de su deuda.
               </span>
             )}
           </span>
@@ -623,6 +639,8 @@ export function Movimientos() {
                   <td>
                     {m.clase === "transferencia" ? (
                       <span className={css.entreUstedes}>Entre ustedes</span>
+                    ) : m.deuda_id ? (
+                      <span className={css.entreUstedes}>Cuota de deuda</span>
                     ) : (
                     <select
                       aria-label={m.clase === "ingreso" ? "Fuente del ingreso" : "Categoría"}
@@ -668,11 +686,23 @@ export function Movimientos() {
                     />
                   </td>
                   <td className="r">
-                    <CampoMoneda
-                      valor={Number(m.monto)}
-                      etiqueta="Monto"
-                      onCambio={(v) => void editar("movimientos", m.id, { monto: v })}
-                    />
+                    {m.deuda_id ? (
+                      // Cambiar el monto dejaría el saldo de la deuda con el
+                      // capital viejo: para corregirla se borra (el saldo
+                      // vuelve) y se registra de nuevo.
+                      <span
+                        className="num"
+                        title="Para corregirla, bórrenla y regístrenla de nuevo en Pagos del mes"
+                      >
+                        {$(Number(m.monto))}
+                      </span>
+                    ) : (
+                      <CampoMoneda
+                        valor={Number(m.monto)}
+                        etiqueta="Monto"
+                        onCambio={(v) => void editar("movimientos", m.id, { monto: v })}
+                      />
+                    )}
                   </td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     {m.clase === "ingreso" && corte !== null && (
@@ -708,7 +738,7 @@ export function Movimientos() {
                     <button
                       className="borrar"
                       aria-label={`Eliminar ${m.concepto}`}
-                      onClick={() => void borrar("movimientos", m.id)}
+                      onClick={() => void borrarMovimiento(m)}
                     >
                       ×
                     </button>

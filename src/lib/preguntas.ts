@@ -253,7 +253,10 @@ export function responder(pregunta: string, c: ContextoPregunta): Respuesta {
     const fecha = pasado ? new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1) : hoy;
     const mes = mesIso(fecha);
     const cat = leerCategoria(pregunta, c.etiqueta);
-    const filas = c.movimientos.filter((m) => m.fecha.startsWith(mes) && m.clase === "gasto" && (!cat || m.categoria === cat));
+    // Una cuota de deuda no es gasto: se pregunta por ella en Deudas.
+    const filas = c.movimientos.filter(
+      (m) => m.fecha.startsWith(mes) && m.clase === "gasto" && !m.deuda_id && (!cat || m.categoria === cat),
+    );
     const total = filas.reduce((s, m) => s + Number(m.monto), 0);
     const presupuesto = c.gastos.filter((g) => !cat || g.categoria === cat).reduce((s, g) => s + gastoMensual(g), 0);
     const nombre = cat ? c.etiqueta(cat).toLowerCase() : "total";

@@ -32,6 +32,7 @@ function gastosRecientes(movimientos: Movimiento[], hoy: string): Movimiento[] {
       m.fecha <= hoy &&
       !m.gasto_id &&
       !m.pendiente_id &&
+      !m.deuda_id &&
       normalizar(m.concepto) !== "",
   );
 }
