@@ -28,6 +28,7 @@ import {
 } from "./components/ComparativaPresupuesto";
 import { LiquidacionBote } from "./components/LiquidacionBote";
 import { FijosDelMes } from "./components/FijosDelMes";
+import { PlanQuincenas } from "./components/PlanQuincenas";
 import css from "./Movimientos.module.css";
 
 function mesDe(iso: string): string {
@@ -303,6 +304,8 @@ export function Movimientos() {
       </section>
 
       <FijosDelMes mes={mes} />
+
+      <PlanQuincenas mes={mes} />
 
       <section className="panel">
         <header>

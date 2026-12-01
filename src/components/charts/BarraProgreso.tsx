@@ -22,7 +22,7 @@ export function BarraProgreso({
   tituloMarca,
   alto = 12,
   etiqueta,
-  brillo = 0,
+  brillo,
   pulso = false,
 }: Props) {
   const ancho = Math.max(0, Math.min(1, fraccion)) * 100;
@@ -30,7 +30,11 @@ export function BarraProgreso({
     <div
       className="barra"
       data-pulso={pulso || undefined}
-      style={{ height: `${alto}px`, ["--brillo" as string]: Math.max(0, Math.min(1, brillo)).toFixed(3) }}
+      data-brillo={brillo !== undefined || undefined}
+      style={{
+        height: `${alto}px`,
+        ...(brillo !== undefined && { ["--brillo" as string]: Math.max(0, Math.min(1, brillo)).toFixed(3) }),
+      }}
       role="progressbar"
       aria-label={etiqueta}
       aria-valuenow={Math.round(fraccion * 100)}

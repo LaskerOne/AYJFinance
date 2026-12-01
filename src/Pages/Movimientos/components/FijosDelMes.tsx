@@ -1,15 +1,13 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Estado } from "@/components/ui/Etiqueta";
 import { CampoMoneda } from "@/components/ui/CampoMoneda";
 import { SelectorPersona } from "@/components/ui/SelectorPersona";
 import { useHogar } from "@/contexts/HogarContext";
-import { useFinanzas } from "@/hooks/useFinanzas";
 import { useMoneda } from "@/hooks/useMoneda";
 import { useCategorias } from "@/hooks/useCategorias";
 import { useFijosDelMes } from "@/hooks/useFijosDelMes";
 import type { FijoDelMes } from "@/lib/fijos";
-import { planQuincenas, type Quincena } from "@/lib/quincenas";
 import { aNumero, fechaCorta, hoyISO, nombrePeriodo } from "@/lib/formato";
 import { mensajeDeError } from "@/services/supabase";
 import type { Movimiento, PendienteMes } from "@/models/dominio";
@@ -25,20 +23,14 @@ interface Ajuste {
 }
 
 /**
- * Los pagos del mes en una sola lista de chequeo, desde el día 1: los fijos
- * del presupuesto que tocan este mes, más los pagos extra que resultaron solo
- * este mes. Propone monto, fecha y quién paga; se ajusta lo que cambió y se
- * registra con un clic.
- *
- * Con el corte de ingresos activo, arriba va una línea por quincena: cuánto
- * entra, cuánto se va en pagos y día a día, y cuánto queda. Probamos meter la
- * lista dentro de cada quincena y estiraba demasiado la pantalla.
+ * Los pagos del mes en una sola lista de chequeo, desde el día 1:
+ * los gastos fijos del presupuesto que tocan este mes, más los pagos extra
+ * que resultaron solo este mes (la matrícula, el arreglo). Propone monto,
+ * fecha y quién paga; se ajusta lo que cambió y se registra con un clic.
  */
 export function FijosDelMes({ mes }: { mes: string }) {
-  const { idA, crear, crearVarias, editar, borrar, ladoDe, pendientes_mes, movimientos, deudas, gastos, hogar } =
-    useHogar();
+  const { idA, crear, crearVarias, editar, borrar, ladoDe, pendientes_mes, movimientos } = useHogar();
   const { $ } = useMoneda();
-  const fin = useFinanzas();
   const { etiqueta, opciones: opcionesCategoria } = useCategorias();
   const { fijos, sinMes } = useFijosDelMes(mes);
   const [ajustes, setAjustes] = useState<Record<string, Ajuste>>({});
@@ -49,24 +41,6 @@ export function FijosDelMes({ mes }: { mes: string }) {
   const extras = pendientes_mes
     .filter((p) => p.periodo.startsWith(mes))
     .map((p) => ({ p, registrado: movimientos.find((m) => m.pendiente_id === p.id) ?? null }));
-
-  const corte = hogar?.corte_ingresos ?? null;
-  const plan = useMemo(
-    () =>
-      corte === null
-        ? null
-        : planQuincenas({
-            gastos,
-            deudas,
-            movimientos,
-            pendientes: pendientes_mes,
-            ingresoPresupuesto: fin.ingreso,
-            corte,
-            periodo: mes,
-            hoy: hoyISO(),
-          }),
-    [corte, gastos, deudas, movimientos, pendientes_mes, fin.ingreso, mes],
-  );
 
   const [nuevo, setNuevo] = useState(() => ({
     concepto: "",
@@ -208,155 +182,6 @@ export function FijosDelMes({ mes }: { mes: string }) {
     </li>
   );
 
-  const renderFijo = (f: FijoDelMes) => {
-    const v = filaFijo(f);
-    const g = f.gasto;
-    const parecido = f.parecido;
-    if (f.registrado) {
-      return filaRegistrada(g.id, g.concepto || etiqueta(g.categoria), etiqueta(g.categoria), f.registrado);
-    }
-    return (
-      <li key={g.id} className={`firma ${css.fijo}`} data-lado={ladoDe(g.usuario_id)}>
-        <input
-          type="checkbox"
-          className={css.fijoMarca}
-          checked={v.marcado}
-          onChange={(e) => ajustar(g.id, { marcado: e.target.checked })}
-          aria-label={`Registrar ${g.concepto}`}
-        />
-        <span className={css.fijoConcepto}>
-          {g.concepto || etiqueta(g.categoria)}
-          <small>
-            {etiqueta(g.categoria)}
-            {g.frecuencia === "quincenal" && " · dos quincenas"}
-            {g.frecuencia !== "mensual" && g.frecuencia !== "quincenal" && ` · ${g.frecuencia}`}
-            {" · "}
-            <button
-              type="button"
-              className={css.quitarPendiente}
-              title="Lo borra del presupuesto: deja de aparecer todos los meses"
-              onClick={() => void borrar("gastos_presupuesto", g.id)}
-            >
-              quitar del presupuesto
-            </button>
-          </small>
-        </span>
-        <input
-          type="date"
-          className={`campo ${css.fijoFecha}`}
-          aria-label={`Fecha de ${g.concepto}`}
-          value={v.fecha}
-          min={`${mes}-01`}
-          max={ultimoDia}
-          onChange={(e) => ajustar(g.id, { fecha: e.target.value })}
-        />
-        <SelectorPersona
-          className={`campo ${css.fijoQuien}`}
-          valor={v.pagadoPor}
-          etiqueta={`Quién pagó ${g.concepto}`}
-          textoComun="Sin especificar"
-          onCambio={(p) => ajustar(g.id, { pagadoPor: p })}
-        />
-        <CampoMoneda
-          className={`campo ${css.fijoMonto}`}
-          valor={v.monto}
-          etiqueta={`Monto de ${g.concepto}`}
-          onCambio={(monto) => ajustar(g.id, { monto })}
-        />
-        {parecido && (
-          <p className={css.fijoParecido}>
-            ¿Ya lo anotaron? «{parecido.concepto}» por{" "}
-            <b className="num">{$(Number(parecido.monto))}</b> el {fechaCorta(parecido.fecha)}.{" "}
-            <button
-              type="button"
-              className="pill ghost"
-              onClick={() => void editar("movimientos", parecido.id, { gasto_id: g.id })}
-            >
-              Sí, es ese
-            </button>
-          </p>
-        )}
-      </li>
-    );
-  };
-
-  const renderExtra = ({ p, registrado }: { p: PendienteMes; registrado: Movimiento | null }) => {
-    if (registrado) {
-      return filaRegistrada(
-        p.id,
-        p.concepto,
-        `${p.extraordinario ? "Extra · " : ""}Solo este mes · ${etiqueta(p.categoria)}`,
-        registrado,
-      );
-    }
-    const v = filaExtra(p);
-    return (
-      <li key={p.id} className={`firma ${css.fijo}`} data-lado={ladoDe(p.usuario_id)}>
-        <input
-          type="checkbox"
-          className={css.fijoMarca}
-          checked={v.marcado}
-          onChange={(e) => ajustar(p.id, { marcado: e.target.checked })}
-          aria-label={`Registrar ${p.concepto}`}
-        />
-        <span className={css.fijoConcepto}>
-          {p.concepto}
-          <small>
-            {p.extraordinario && "Extra · "}Solo este mes · {etiqueta(p.categoria)} ·{" "}
-            <button
-              type="button"
-              className={css.quitarPendiente}
-              onClick={() => void borrar("pendientes_mes", p.id)}
-            >
-              quitar
-            </button>
-          </small>
-        </span>
-        <input
-          type="date"
-          className={`campo ${css.fijoFecha}`}
-          aria-label={`Fecha de ${p.concepto}`}
-          value={v.fecha}
-          min={`${mes}-01`}
-          max={ultimoDia}
-          onChange={(e) => ajustar(p.id, { fecha: e.target.value })}
-        />
-        <SelectorPersona
-          className={`campo ${css.fijoQuien}`}
-          valor={v.pagadoPor}
-          etiqueta={`Quién pagó ${p.concepto}`}
-          textoComun="Sin especificar"
-          onCambio={(q) => ajustar(p.id, { pagadoPor: q })}
-        />
-        <CampoMoneda
-          className={`campo ${css.fijoMonto}`}
-          valor={v.monto}
-          etiqueta={`Monto de ${p.concepto}`}
-          onCambio={(monto) => ajustar(p.id, { monto })}
-        />
-      </li>
-    );
-  };
-
-  // El plan de quincenas va como resumen de una línea por quincena: la lista
-  // de abajo ya tiene cada pago, y repetirlos en tarjetas estiraba la pantalla.
-  const resumenQuincena = (q: Quincena) => (
-    <div key={q.numero} className={css.quincenaResumen} data-actual={q.actual} data-negativo={q.libre < 0}>
-      <span className={css.quincenaResumenTitulo}>
-        {q.numero === 1 ? "Del 1 al 14" : `Del 15 al ${q.hasta.slice(8)}`}
-        {q.actual && <small> · en curso</small>}
-      </span>
-      <span className={css.quincenaResumenCuenta}>
-        entra {q.estimado ? "≈ " : ""}
-        {$(q.ingreso)} · pagos {$(q.totalPagos)} · día a día ≈ {$(q.diaADia)}
-      </span>
-      <b className={`num ${css.quincenaResumenLibre}`}>
-        {q.libre >= 0 ? "queda " : "faltan "}
-        {$(Math.abs(q.libre))}
-      </b>
-    </div>
-  );
-
   return (
     <section className="panel">
       <header>
@@ -377,12 +202,138 @@ export function FijosDelMes({ mes }: { mes: string }) {
           ))}
       </header>
 
-      {plan && <div className={css.quincenasResumen}>{plan.map(resumenQuincena)}</div>}
-
       {totalLista > 0 && (
         <ul className={css.fijos}>
-          {fijos.map(renderFijo)}
-          {extras.map(renderExtra)}
+          {fijos.map((f) => {
+            const v = filaFijo(f);
+            const g = f.gasto;
+            const parecido = f.parecido;
+            if (f.registrado) {
+              return filaRegistrada(g.id, g.concepto || etiqueta(g.categoria), etiqueta(g.categoria), f.registrado);
+            }
+            return (
+              <li key={g.id} className={`firma ${css.fijo}`} data-lado={ladoDe(g.usuario_id)}>
+                <input
+                  type="checkbox"
+                  className={css.fijoMarca}
+                  checked={v.marcado}
+                  onChange={(e) => ajustar(g.id, { marcado: e.target.checked })}
+                  aria-label={`Registrar ${g.concepto}`}
+                />
+                <span className={css.fijoConcepto}>
+                  {g.concepto || etiqueta(g.categoria)}
+                  <small>
+                    {etiqueta(g.categoria)}
+                    {g.frecuencia === "quincenal" && " · dos quincenas"}
+                    {g.frecuencia !== "mensual" && g.frecuencia !== "quincenal" && ` · ${g.frecuencia}`}
+                    {" · "}
+                    <button
+                      type="button"
+                      className={css.quitarPendiente}
+                      title="Lo borra del presupuesto: deja de aparecer todos los meses"
+                      onClick={() => void borrar("gastos_presupuesto", g.id)}
+                    >
+                      quitar del presupuesto
+                    </button>
+                  </small>
+                </span>
+                <input
+                  type="date"
+                  className={`campo ${css.fijoFecha}`}
+                  aria-label={`Fecha de ${g.concepto}`}
+                  value={v.fecha}
+                  min={`${mes}-01`}
+                  max={ultimoDia}
+                  onChange={(e) => ajustar(g.id, { fecha: e.target.value })}
+                />
+                <SelectorPersona
+                  className={`campo ${css.fijoQuien}`}
+                  valor={v.pagadoPor}
+                  etiqueta={`Quién pagó ${g.concepto}`}
+                  textoComun="Sin especificar"
+                  onCambio={(p) => ajustar(g.id, { pagadoPor: p })}
+                />
+                <CampoMoneda
+                  className={`campo ${css.fijoMonto}`}
+                  valor={v.monto}
+                  etiqueta={`Monto de ${g.concepto}`}
+                  onCambio={(monto) => ajustar(g.id, { monto })}
+                />
+                {parecido && (
+                  <p className={css.fijoParecido}>
+                    ¿Ya lo anotaron? «{parecido.concepto}» por{" "}
+                    <b className="num">{$(Number(parecido.monto))}</b> el{" "}
+                    {fechaCorta(parecido.fecha)}.{" "}
+                    <button
+                      type="button"
+                      className="pill ghost"
+                      onClick={() => void editar("movimientos", parecido.id, { gasto_id: g.id })}
+                    >
+                      Sí, es ese
+                    </button>
+                  </p>
+                )}
+              </li>
+            );
+          })}
+
+          {extras.map(({ p, registrado }) => {
+            if (registrado) {
+              return filaRegistrada(
+                p.id,
+                p.concepto,
+                `${p.extraordinario ? "Extra · " : ""}Solo este mes · ${etiqueta(p.categoria)}`,
+                registrado,
+              );
+            }
+            const v = filaExtra(p);
+            return (
+              <li key={p.id} className={`firma ${css.fijo}`} data-lado={ladoDe(p.usuario_id)}>
+                <input
+                  type="checkbox"
+                  className={css.fijoMarca}
+                  checked={v.marcado}
+                  onChange={(e) => ajustar(p.id, { marcado: e.target.checked })}
+                  aria-label={`Registrar ${p.concepto}`}
+                />
+                <span className={css.fijoConcepto}>
+                  {p.concepto}
+                  <small>
+                    {p.extraordinario && "Extra · "}Solo este mes · {etiqueta(p.categoria)} ·{" "}
+                    <button
+                      type="button"
+                      className={css.quitarPendiente}
+                      onClick={() => void borrar("pendientes_mes", p.id)}
+                    >
+                      quitar
+                    </button>
+                  </small>
+                </span>
+                <input
+                  type="date"
+                  className={`campo ${css.fijoFecha}`}
+                  aria-label={`Fecha de ${p.concepto}`}
+                  value={v.fecha}
+                  min={`${mes}-01`}
+                  max={ultimoDia}
+                  onChange={(e) => ajustar(p.id, { fecha: e.target.value })}
+                />
+                <SelectorPersona
+                  className={`campo ${css.fijoQuien}`}
+                  valor={v.pagadoPor}
+                  etiqueta={`Quién pagó ${p.concepto}`}
+                  textoComun="Sin especificar"
+                  onCambio={(q) => ajustar(p.id, { pagadoPor: q })}
+                />
+                <CampoMoneda
+                  className={`campo ${css.fijoMonto}`}
+                  valor={v.monto}
+                  etiqueta={`Monto de ${p.concepto}`}
+                  onCambio={(monto) => ajustar(p.id, { monto })}
+                />
+              </li>
+            );
+          })}
         </ul>
       )}
 

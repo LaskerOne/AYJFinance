@@ -5,27 +5,23 @@ import css from "./charts.module.css";
 
 const W = 720;
 const PAD = { arriba: 22, derecha: 20, abajo: 26, izquierda: 52 };
-/** Alto de la franja de barras diarias, abajo del área. */
-const FRANJA = 0.32;
 
 /**
  * El gasto del mes contra su ritmo: el eje cubre el mes entero, la diagonal
  * punteada es el ritmo parejo que llega justo al presupuesto, el área es lo
  * real hasta hoy (verde si va por debajo del ritmo, rojo si va por encima),
- * y una línea tenue proyecta el cierre. Abajo, una barra por día con lo que
- * se gastó ese día; se ilumina al pasar el mouse por su columna.
+ * y una línea tenue proyecta el cierre. Al pasar el mouse, cada día dice lo
+ * que se gastó ese día y lo acumulado.
  */
 export function RitmoMes({ ritmo, etiqueta, alto = 200 }: { ritmo: RitmoDelMes; etiqueta: string; alto?: number }) {
   const { $, $corto } = useMoneda();
   const svgRef = useRef<SVGSVGElement>(null);
   const [foco, setFoco] = useState<number | null>(null);
   const idGrad = useId();
-  const idBarras = useId();
 
   const { dias, porDia, acumulado, hastaDia, presupuesto, proyeccion, diferencia } = ritmo;
   const llevan = acumulado[hastaDia - 1] ?? 0;
   const maxY = Math.max(1, presupuesto, llevan, proyeccion ?? 0) * 1.08;
-  const maxDia = Math.max(1, ...porDia);
 
   const ancho = W - PAD.izquierda - PAD.derecha;
   const altoUtil = alto - PAD.arriba - PAD.abajo;
@@ -66,10 +62,6 @@ export function RitmoMes({ ritmo, etiqueta, alto = 200 }: { ritmo: RitmoDelMes; 
             <stop offset="0%" stopColor={`var(${tono})`} stopOpacity="0.38" />
             <stop offset="100%" stopColor={`var(${tono})`} stopOpacity="0.02" />
           </linearGradient>
-          <linearGradient id={idBarras} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--a-ink)" stopOpacity="0.9" />
-            <stop offset="100%" stopColor="var(--a-ink)" stopOpacity="0.25" />
-          </linearGradient>
         </defs>
 
         {[0, 0.5, 1].map((f) => {
@@ -90,29 +82,6 @@ export function RitmoMes({ ritmo, etiqueta, alto = 200 }: { ritmo: RitmoDelMes; 
           </text>
         ))}
 
-        {/* Gasto de cada día: franja baja, para que no compita con el área. */}
-        <g>
-          {porDia.map((v, i) => {
-            // Un fijo registrado con fecha futura (el arriendo del 8, anotado
-            // el 1) no se dibuja hasta su día: la curva tampoco lo cuenta aún.
-            if (v <= 0 || i + 1 > hastaDia) return null;
-            const h = (v / maxDia) * altoUtil * FRANJA;
-            return (
-              <rect
-                key={i}
-                x={x(i + 1) - paso * 0.32}
-                y={base - h}
-                width={paso * 0.64}
-                height={h}
-                rx={2}
-                fill={`url(#${idBarras})`}
-                className={css.ritmoBarra}
-                data-foco={foco === i + 1}
-                style={{ color: "var(--a-ink)" }}
-              />
-            );
-          })}
-        </g>
 
         {presupuesto > 0 && (
           <g>

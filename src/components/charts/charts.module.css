@@ -516,18 +516,6 @@
 }
 
 
-/* --- ritmo del mes --------------------------------------------------------- */
-/* Las barras diarias son contexto, no protagonistas: tenues hasta que el
-   mouse pasa por su columna, y ahí se encienden. */
-.ritmoBarra {
-  opacity: 0.45;
-  transition: opacity var(--t-1), filter var(--t-1);
-}
-.ritmoBarra[data-foco="true"] {
-  opacity: 1;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 80%, transparent));
-}
-
 /* --- columnas con neón ---------------------------------------------------- */
 .columnaCuerpo {
   transition: filter var(--t-1), opacity var(--t-1), transform var(--t-2);
