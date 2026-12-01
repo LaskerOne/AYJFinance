@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { aNumero } from "@/lib/formato";
 import { useMoneda } from "@/hooks/useMoneda";
 
@@ -20,19 +20,18 @@ interface Props {
 export function CampoMoneda({ valor, onCambio, etiqueta, className }: Props) {
   const { plano, aVista, aPesos, convierte } = useMoneda();
   const visible = convierte ? Number(aVista(valor).toFixed(2)) : valor;
-  const [texto, setTexto] = useState(() => plano.format(visible));
+  // El texto propio solo existe mientras se escribe; el resto del tiempo el
+  // campo muestra el valor formateado. Antes un efecto los sincronizaba con
+  // un setState, y un render de más mostraba el texto viejo.
+  const [texto, setTexto] = useState("");
   const [editando, setEditando] = useState(false);
-
-  useEffect(() => {
-    if (!editando) setTexto(plano.format(visible));
-  }, [visible, editando, plano]);
 
   return (
     <input
       className={`n ${className ?? ""}`}
       inputMode="decimal"
       aria-label={etiqueta}
-      value={texto}
+      value={editando ? texto : plano.format(visible)}
       onFocus={(e) => {
         setEditando(true);
         setTexto(visible === 0 ? "" : String(visible));
@@ -42,7 +41,6 @@ export function CampoMoneda({ valor, onCambio, etiqueta, className }: Props) {
       onBlur={() => {
         setEditando(false);
         const n = aNumero(texto);
-        setTexto(plano.format(n));
         const enPesos = aPesos(n);
         if (enPesos !== valor) onCambio(enPesos);
       }}

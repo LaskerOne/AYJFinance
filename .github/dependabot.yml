@@ -17,6 +17,10 @@ updates:
       # primer grupo que lo nombra.
       react:
         patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      # Lo mismo con eslint: la 10 llegó partida en #26 y #27, y eslint y
+      # @eslint/js tienen que ir en la misma versión mayor.
+      eslint:
+        patterns: ["eslint", "@eslint/js"]
       desarrollo:
         dependency-type: development
         update-types: [minor, patch]

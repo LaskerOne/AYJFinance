@@ -179,12 +179,19 @@ function enderezar(e: MouseEvent<HTMLDivElement>) {
 }
 
 export function Teseracto({ onClic, etiqueta }: { onClic: () => void; etiqueta: string }) {
-  const [t, setT] = useState(0.6);
+  // Todo lo que se pinta va en un solo estado que avanza cuadro a cuadro.
+  // El polvo y la onda vivían en refs leídos durante el render, y React no
+  // garantiza que un render vea el valor más reciente de un ref.
+  const [escena, setEscena] = useState<{
+    t: number;
+    polvo: Particula[];
+    /** Segundos desde el último clic, para la onda expansiva (null: ninguna). */
+    onda: number | null;
+  }>({ t: 0.6, polvo: [], onda: null });
+  const { t, polvo, onda } = escena;
+  // Lo que no se pinta, solo empuja la animación, sí puede ser ref.
   const impulso = useRef(0);
   const encima = useRef(false);
-  const polvo = useRef<Particula[]>([]);
-  /** Segundos desde el último clic, para la onda expansiva (null: ninguna). */
-  const onda = useRef<number | null>(null);
   const id = useId();
 
   useEffect(() => {
@@ -196,10 +203,13 @@ export function Teseracto({ onClic, etiqueta }: { onClic: () => void; etiqueta: 
       previo = ahora;
       // Velocidad de crucero (un poco más viva con el mouse encima) + el
       // empujón del clic, que se va apagando.
-      setT((v) => v + dt * ((encima.current ? 0.85 : 0.55) + impulso.current));
+      const velocidad = (encima.current ? 0.85 : 0.55) + impulso.current;
       impulso.current *= 0.94;
-      if (polvo.current.length > 0) polvo.current = moverPolvo(polvo.current, dt);
-      if (onda.current !== null) onda.current = onda.current + dt > 0.9 ? null : onda.current + dt;
+      setEscena((e) => ({
+        t: e.t + dt * velocidad,
+        polvo: e.polvo.length > 0 ? moverPolvo(e.polvo, dt) : e.polvo,
+        onda: e.onda === null || e.onda + dt > 0.9 ? null : e.onda + dt,
+      }));
       marco = requestAnimationFrame(paso);
     };
     marco = requestAnimationFrame(paso);
@@ -210,8 +220,7 @@ export function Teseracto({ onClic, etiqueta }: { onClic: () => void; etiqueta: 
     impulso.current = 7; // el giro de "estoy pensando"
     // Con movimiento reducido no corre la animación: no hay polvo que soltar.
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      polvo.current = [...polvo.current, ...soltarPolvo()];
-      onda.current = 0;
+      setEscena((e) => ({ ...e, polvo: [...e.polvo, ...soltarPolvo()], onda: 0 }));
     }
     onClic();
   };
@@ -326,18 +335,18 @@ export function Teseracto({ onClic, etiqueta }: { onClic: () => void; etiqueta: 
           </g>
 
           {/* La onda expansiva del clic: sale del borde de la esfera y se apaga. */}
-          {onda.current !== null && (
+          {onda !== null && (
             <circle
-              r={(RADIO * (0.85 + onda.current * 0.75)).toFixed(1)}
+              r={(RADIO * (0.85 + onda * 0.75)).toFixed(1)}
               className={css.onda}
-              style={{ opacity: Math.max(0, 1 - onda.current / 0.9).toFixed(2) }}
+              style={{ opacity: Math.max(0, 1 - onda / 0.9).toFixed(2) }}
             />
           )}
 
           {/* El polvo estelar: se apaga con la edad y titila mientras tanto. */}
-          {polvo.current.length > 0 && (
+          {polvo.length > 0 && (
             <g className={css.polvo}>
-              {polvo.current.map((p, k) => {
+              {polvo.map((p, k) => {
                 const resta = 1 - p.edad / p.vida;
                 const titila = 0.55 + 0.45 * Math.sin(p.fase + p.edad * 18);
                 const opacidad = (resta * titila).toFixed(2);

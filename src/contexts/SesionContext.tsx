@@ -16,13 +16,12 @@ const SesionContext = createContext<ValorSesion | null>(null);
 
 export function SesionProvider({ children }: { children: ReactNode }) {
   const [sesion, setSesion] = useState<Session | null>(null);
-  const [cargando, setCargando] = useState(true);
+  // Sin Supabase configurado no hay sesión que esperar: se arranca sin cargar,
+  // en vez de corregirlo con un setState dentro del efecto.
+  const [cargando, setCargando] = useState(hayConfiguracion);
 
   useEffect(() => {
-    if (!hayConfiguracion) {
-      setCargando(false);
-      return;
-    }
+    if (!hayConfiguracion) return;
 
     let vivo = true;
 

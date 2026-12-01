@@ -1,4 +1,4 @@
-// Configuración plana de ESLint 9.
+// Configuración plana de ESLint 10.
 //
 // La base es la recomendada de typescript-eslint, sin las variantes
 // "strict" ni con información de tipos: el typecheck ya lo hace tsc, y

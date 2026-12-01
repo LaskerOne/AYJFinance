@@ -28,15 +28,17 @@ const PAD = { arriba: 16, derecha: 18, abajo: 28, izquierda: 62 };
  */
 function useSeriesFluidas(series: Serie[]): Serie[] {
   const [pintadas, setPintadas] = useState(series);
+  // Se lee una vez: con movimiento reducido la serie se devuelve tal cual,
+  // sin pasar por el estado (antes un setState dentro del efecto lo hacía).
+  const [sinMovimiento] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const objetivo = useRef(series);
-  objetivo.current = series;
   const valores = useRef(new Map<string, number[]>());
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setPintadas(series);
-      return;
-    }
+    if (sinMovimiento) return;
+    // El objetivo se actualiza aquí y no durante el render: React no deja
+    // escribir refs mientras pinta.
+    objetivo.current = series;
     let marco = 0;
     const paso = () => {
       let llego = true;
@@ -64,9 +66,9 @@ function useSeriesFluidas(series: Serie[]): Serie[] {
     };
     marco = requestAnimationFrame(paso);
     return () => cancelAnimationFrame(marco);
-  }, [series]);
+  }, [series, sinMovimiento]);
 
-  return pintadas;
+  return sinMovimiento ? series : pintadas;
 }
 
 /** Serie temporal con cruceta: al pasar el puntero se leen todos los valores

@@ -94,8 +94,11 @@ export function Oraculo() {
   const delMes = decisiones.filter((d) => d.periodo.startsWith(mes));
   const l = analisis.lectura;
 
-  const Tarjeta = ({ m, compacta = false }: { m: Mensaje; compacta?: boolean }) => (
-    <article className={`${css.mensaje} ${compacta ? css.compacta : ""}`} data-tipo={m.tipo}>
+  // Una función que devuelve JSX y no un componente: definido aquí dentro,
+  // cada render lo crearía como un tipo nuevo, React desmontaría la tarjeta y
+  // AccionConsejo perdería lo que tenía (el monto escrito, el "✓ Hecho").
+  const tarjeta = (m: Mensaje, compacta = false) => (
+    <article key={m.id} className={`${css.mensaje} ${compacta ? css.compacta : ""}`} data-tipo={m.tipo}>
       <div className={css.mensajeCabeza}>
         <span className={css.insignia} data-tipo={m.tipo}>
           {m.tipo === "consejo" ? "Consejo" : "Para aprender"}
@@ -191,7 +194,7 @@ export function Oraculo() {
                 <span className="eyebrow">
                   {(indice % feed.length) + 1} de {feed.length}
                 </span>
-                <Tarjeta m={actual} />
+                {tarjeta(actual)}
               </div>
             ) : (
               <p className="vacio">
@@ -244,15 +247,11 @@ export function Oraculo() {
         <div className={css.columnas}>
           <div className={css.columna}>
             <span className="eyebrow">Consejos</span>
-            {consejos.map((m) => (
-              <Tarjeta key={m.id} m={m} compacta />
-            ))}
+            {consejos.map((m) => tarjeta(m, true))}
           </div>
           <div className={css.columna}>
             <span className="eyebrow">Para aprender</span>
-            {tips.map((m) => (
-              <Tarjeta key={m.id} m={m} compacta />
-            ))}
+            {tips.map((m) => tarjeta(m, true))}
           </div>
         </div>
       </details>
