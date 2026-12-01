@@ -293,3 +293,35 @@ describe("poderAdquisitivo", () => {
     expect(poderAdquisitivo(1_000_000 * Math.pow(1.05, 5), 5, 5)).toBeCloseTo(1_000_000, 6);
   });
 });
+
+describe("cuota descontada por nómina", () => {
+  const conNomina = hogar({
+    deudas: [
+      deuda({ id: "d1", usuario_id: null, cuota: 500_000, saldo: 5_000_000 }),
+      deuda({ id: "d2", usuario_id: "a", cuota: 733_000, saldo: 18_000_000, descuento_nomina: true }),
+    ],
+  });
+  const f = calcularFinanzas(conNomina);
+
+  it("no entra en las cuotas que salen de la cuenta", () => {
+    expect(f.cuotas).toBe(500_000);
+    expect(f.cuotaA).toBe(0);
+    expect(f.cuotasNomina).toBe(733_000);
+  });
+
+  it("lo libre queda igual que si la deuda no existiera, porque el salario ya llega neto", () => {
+    const sinLaDeuda = calcularFinanzas(
+      hogar({ deudas: [deuda({ id: "d1", usuario_id: null, cuota: 500_000, saldo: 5_000_000 })] }),
+    );
+    expect(f.libre).toBe(sinLaDeuda.libre);
+    expect(f.disponible).toBe(sinLaDeuda.disponible);
+  });
+
+  it("el colchón sí la cubre: si el ingreso se corta, la cuota vuelve al bolsillo", () => {
+    expect(f.costoVida).toBe(f.gastos + 500_000 + 733_000);
+  });
+
+  it("la deuda sigue completa donde se mide la deuda en sí", () => {
+    expect(f.deudaTotal).toBe(23_000_000);
+  });
+});

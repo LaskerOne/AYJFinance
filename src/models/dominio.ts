@@ -198,6 +198,9 @@ export interface Deuda {
   orden: number;
   /** Préstamo entre la pareja: entra al plan de pagos y a la liquidación. */
   con_pareja?: boolean;
+  /** La cuota se descuenta del salario por nómina: no sale de la cuenta ni
+   *  entra al plan de quincenas; el ingreso presupuestado va neto. Ver 0020. */
+  descuento_nomina?: boolean;
   /** Cargos mensuales además de la cuota: entran al costo efectivo. */
   seguro_mensual?: number;
   cuota_manejo?: number;

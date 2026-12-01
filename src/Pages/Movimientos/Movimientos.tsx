@@ -5,12 +5,13 @@ import { Estado, Etiqueta } from "@/components/ui/Etiqueta";
 import { CampoMoneda } from "@/components/ui/CampoMoneda";
 import { SelectorPersona } from "@/components/ui/SelectorPersona";
 import { useHogar } from "@/contexts/HogarContext";
+import { useFinanzas } from "@/hooks/useFinanzas";
 import { useMoneda } from "@/hooks/useMoneda";
 import { useCategorias } from "@/hooks/useCategorias";
 import { BarraApilada, type Segmento } from "@/components/charts/BarraApilada";
 import { esGastoExtraordinario, gastoMensual, totalesPorClase } from "@/lib/calculos";
 import { categoriaSugerida } from "@/lib/categorizar";
-import { atribuidoAOtroMes, mesContable, mesSiguiente } from "@/lib/contable";
+import { atribuidoAOtroMes, ingresoDeOtroMes, mesContable, mesSiguiente } from "@/lib/contable";
 import { EnlaceEditar } from "@/components/ui/EnlaceEditar";
 import { aNumero, fechaCorta, hoyISO, nombrePeriodo } from "@/lib/formato";
 import {
@@ -25,7 +26,6 @@ import {
 } from "./components/ComparativaPresupuesto";
 import { LiquidacionBote } from "./components/LiquidacionBote";
 import { FijosDelMes } from "./components/FijosDelMes";
-import { PlanQuincenas } from "./components/PlanQuincenas";
 import css from "./Movimientos.module.css";
 
 function mesDe(iso: string): string {
@@ -43,6 +43,12 @@ function inicioSemana(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Una fecha que vale la pena guardar: completa y de este siglo. */
+function esFechaCompleta(iso: string): boolean {
+  const anio = Number(iso.slice(0, 4));
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) && anio >= 2000 && anio < 2100;
 }
 
 function sumarDias(iso: string, n: number): string {
@@ -137,6 +143,11 @@ export function Movimientos() {
   const presupuestoTotal = comparativa.reduce((s, c) => s + c.presupuesto, 0);
   const desviacion = gastosCorrientes - presupuestoTotal;
   const balanceMes = ingresosMes - gastosMes;
+  // Por separado, porque sin estas dos pistas el balance no coincide con la
+  // cuenta que uno hace a mano: sumar las quincenas con fecha del mes y
+  // restar todo lo que se pagó, cuotas incluidas.
+  const ingresoAdelantado = useMemo(() => ingresoDeOtroMes(delMes, corte), [delMes, corte]);
+  const { cuotas: cuotasDeudas } = useFinanzas();
 
   // Gasto corriente acumulado día a día del mes que se está viendo. En el
   // mes corriente llega hasta hoy; en uno cerrado, hasta su último día.
@@ -219,8 +230,26 @@ export function Movimientos() {
           <span className={`heroNumero ${balanceMes >= 0 ? "heroPos" : "heroNeg"}`}>
             <Cifra valor={balanceMes} formato={$} />
           </span>
-          <span className="heroDetalle">
-            Entró {$(ingresosMes)}, salió {$(gastosMes)}. Solo movimientos registrados.
+          <dl className={css.desglose}>
+            <dt>Entró</dt>
+            <dd className="num">{$(ingresosMes)}</dd>
+            <dt>Salió en gastos anotados</dt>
+            <dd className="num">−{$(gastosMes)}</dd>
+          </dl>
+          <span className={css.desglosePistas}>
+            {ingresoAdelantado > 0 && (
+              <span>
+                Lo que entró incluye {$(ingresoAdelantado)} con fecha de{" "}
+                {nombrePeriodo(`${desplazarMes(mes, -1)}-01`).split(" ")[0]}: el pago de fin de mes
+                cuenta para el mes que paga.
+              </span>
+            )}
+            {cuotasDeudas > 0 && (
+              <span>
+                Solo resta lo anotado aquí: las cuotas de las deudas ({$(cuotasDeudas)} al mes) no
+                salen si no las anotan como gasto.
+              </span>
+            )}
           </span>
           <div className="heroChips">
             <Estado tono={desviacion > 0 ? "crit" : "ok"}>
@@ -248,7 +277,6 @@ export function Movimientos() {
 
       <FijosDelMes mes={mes} />
 
-      <PlanQuincenas mes={mes} />
 
       {/* Entró, salió y la desviación ya viven en el héroe: una fila de
           tarjetas repitiéndolos era ruido. */}
@@ -507,8 +535,26 @@ export function Movimientos() {
             <tbody>
               {lista.map((m) => (
                 <tr key={m.id} data-lado={ladoDe(m.pagado_por)}>
-                  <td style={{ whiteSpace: "nowrap", fontSize: 12.5, color: "var(--ink-2)" }}>
-                    {fechaCorta(m.fecha)}
+                  <td>
+                    <input
+                      // La key la reinicia si la fecha cambia desde el otro
+                      // teléfono; si no, se quedaría mostrando la vieja.
+                      key={m.fecha}
+                      type="date"
+                      className={css.fechaFila}
+                      aria-label={`Fecha de ${m.concepto}`}
+                      title={fechaCorta(m.fecha)}
+                      defaultValue={m.fecha}
+                      // En el celular la fecha llega por el selector, sin
+                      // salir del campo, así que se guarda al cambiar. Pero
+                      // escribiendo el año, «2» ya es una fecha válida (año
+                      // 0002): solo se guarda con un año completo y creíble.
+                      onChange={(e) =>
+                        esFechaCompleta(e.target.value) &&
+                        e.target.value !== m.fecha &&
+                        void editar("movimientos", m.id, { fecha: e.target.value })
+                      }
+                    />
                   </td>
                   <td>
                     <input

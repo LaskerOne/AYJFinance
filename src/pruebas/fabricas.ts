@@ -53,6 +53,7 @@ export function deuda(p: Partial<Deuda> = {}): Deuda {
     tasa_ea: 0,
     cuota: 0,
     dia_pago: null,
+    descuento_nomina: false,
     orden: 0,
     creado_en: CREADO,
     ...p,

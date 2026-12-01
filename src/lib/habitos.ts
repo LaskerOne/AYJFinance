@@ -252,9 +252,22 @@ export interface PagoRepetido {
   meses: number;
   mensual: number;
   anual: number;
+  /** Último mes (YYYY-MM) en que apareció. */
+  ultimoMes: string;
 }
 
-export function pagosQueSeRepiten(movimientos: Movimiento[]): PagoRepetido[] {
+const indiceMes = (mes: string) => {
+  const [a, m] = mes.split("-").map(Number);
+  return a * 12 + m;
+};
+
+/**
+ * Con `hasta` (el mes actual), un plan que lleva más de dos meses sin
+ * cobrarse sale de la lista: ya se canceló o cambió de nombre, y dejarlo
+ * congela el panel con cifras de otra época. Sin `hasta` mira todo el
+ * histórico, que es lo que necesita el clasificador de hormigas.
+ */
+export function pagosQueSeRepiten(movimientos: Movimiento[], hasta?: string): PagoRepetido[] {
   const porConcepto = new Map<string, { nombre: string; porMes: Map<string, number> }>();
   for (const m of movimientos) {
     if (!esGastoNoPlaneado(m)) continue;
@@ -273,8 +286,11 @@ export function pagosQueSeRepiten(movimientos: Movimiento[]): PagoRepetido[] {
     const mediana = montos[Math.floor(montos.length / 2)];
     // Montos parecidos (±20 %): una cuota fija, no una compra que se repitió de casualidad.
     if (!montos.every((v) => Math.abs(v - mediana) <= mediana * 0.2)) continue;
+    const mesesVistos = [...porMes.keys()].sort();
+    const ultimoMes = mesesVistos[mesesVistos.length - 1];
+    if (hasta && indiceMes(hasta) - indiceMes(ultimoMes) > 2) continue;
     const mensual = montos.reduce((s, v) => s + v, 0) / montos.length;
-    salida.push({ concepto: nombre, meses: porMes.size, mensual, anual: mensual * 12 });
+    salida.push({ concepto: nombre, meses: porMes.size, mensual, anual: mensual * 12, ultimoMes });
   }
   return salida.sort((a, b) => b.mensual - a.mensual);
 }

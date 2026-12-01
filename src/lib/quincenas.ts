@@ -13,12 +13,20 @@ import { fijosDelMes } from "@/lib/fijos";
  * pago, estima el día a día y dice cuánto queda libre en cada una.
  */
 
+/** De qué fila nace un pago del plan, para que la pantalla pinte la fila
+ *  completa (registrable) y no una copia resumida. */
+export type OrigenPago =
+  | { tipo: "fijo"; id: string }
+  | { tipo: "deuda"; id: string }
+  | { tipo: "extra"; id: string };
+
 export interface PagoQuincena {
   nombre: string;
   monto: number;
   /** Día del mes en que se paga; null = sin día definido (va a la primera). */
   dia: number | null;
   registrado: boolean;
+  origen: OrigenPago;
 }
 
 export interface Quincena {
@@ -65,16 +73,21 @@ export function planQuincenas(e: EntradaQuincenas): [Quincena, Quincena] {
     monto: f.registrado ? Number(f.registrado.monto) : f.monto,
     dia: f.gasto.dia_pago ?? null,
     registrado: f.registrado !== null || f.parecido !== null,
+    origen: { tipo: "fijo", id: f.gasto.id },
   }));
 
   for (const d of e.deudas) {
     if (Number(d.saldo) <= 0.5 || Number(d.cuota) <= 0) continue;
+    // La cuota por nómina ya se descontó antes de que llegara el salario:
+    // no hay nada que pagar desde la cuenta en ninguna quincena.
+    if (d.descuento_nomina) continue;
     const extras = Number(d.seguro_mensual ?? 0) + Number(d.cuota_manejo ?? 0);
     pagos.push({
       nombre: `Cuota · ${d.nombre || "deuda"}`,
       monto: Number(d.cuota) + extras,
       dia: d.dia_pago ?? null,
       registrado: false,
+      origen: { tipo: "deuda", id: d.id },
     });
   }
 
@@ -85,6 +98,7 @@ export function planQuincenas(e: EntradaQuincenas): [Quincena, Quincena] {
       monto: Number(p.monto),
       dia: null,
       registrado: e.movimientos.some((m) => m.pendiente_id === p.id),
+      origen: { tipo: "extra", id: p.id },
     });
   }
 
