@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Cifra } from "@/components/ui/Cifra";
 import { Estado } from "@/components/ui/Etiqueta";
-import { BarraApilada } from "@/components/charts/BarraApilada";
+import { Columnas } from "@/components/charts/Columnas";
 import { CampoMoneda } from "@/components/ui/CampoMoneda";
 import { SelectorPersona } from "@/components/ui/SelectorPersona";
 import { useHogar } from "@/contexts/HogarContext";
@@ -11,6 +11,7 @@ import { useCategorias } from "@/hooks/useCategorias";
 import { gastoMensual, ingresoMensual } from "@/lib/calculos";
 import { SelectorMesPago } from "./components/SelectorMesPago";
 import {
+  COLOR_CATEGORIA,
   FRECUENCIAS,
   NOMBRE_FRECUENCIA,
   type Frecuencia,
@@ -24,7 +25,7 @@ export function Presupuesto() {
   const { ingresos, gastos, crear, editar, borrar, idB, nombreDe, idA } = useHogar();
   const { $ } = useMoneda();
   const f = useFinanzas();
-  const { opciones: opcionesCategoria } = useCategorias();
+  const { opciones: opcionesCategoria, etiqueta: etiquetaCategoria } = useCategorias();
   const [pestania, setPestania] = useState<Pestania>("ingresos");
 
   // Lo comprometido cada mes: gastos de vida, cuotas y aportes a metas.
@@ -92,15 +93,19 @@ export function Presupuesto() {
         </div>
         <div className="heroGrafico">
           <span className="eyebrow">A dónde va cada peso presupuestado</span>
-          <BarraApilada
-            segmentos={[
-              { nombre: "Gastos de vida", valor: f.gastos, color: "--s-gasto" },
+          <Columnas
+            columnas={[
+              ...f.porCategoria.map((c) => ({
+                nombre: etiquetaCategoria(c.categoria),
+                valor: c.monto,
+                color: COLOR_CATEGORIA[c.categoria],
+              })),
               { nombre: "Cuotas", valor: f.cuotas, color: "--s-deuda" },
               { nombre: "Metas", valor: f.aportes, color: "--s-ahorro" },
               { nombre: "Sin asignar", valor: Math.max(0, f.libre), color: "--s-libre" },
             ]}
             total={f.ingreso}
-            etiqueta="Reparto del ingreso presupuestado"
+            etiqueta="Reparto del ingreso presupuestado por rubro"
           />
         </div>
       </section>

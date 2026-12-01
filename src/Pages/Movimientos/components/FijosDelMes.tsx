@@ -1,6 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { Cifra } from "@/components/ui/Cifra";
 import { Estado } from "@/components/ui/Etiqueta";
 import { CampoMoneda } from "@/components/ui/CampoMoneda";
 import { SelectorPersona } from "@/components/ui/SelectorPersona";
@@ -10,7 +9,7 @@ import { useMoneda } from "@/hooks/useMoneda";
 import { useCategorias } from "@/hooks/useCategorias";
 import { useFijosDelMes } from "@/hooks/useFijosDelMes";
 import type { FijoDelMes } from "@/lib/fijos";
-import { planQuincenas, type PagoQuincena, type Quincena } from "@/lib/quincenas";
+import { planQuincenas, type Quincena } from "@/lib/quincenas";
 import { aNumero, fechaCorta, hoyISO, nombrePeriodo } from "@/lib/formato";
 import { mensajeDeError } from "@/services/supabase";
 import type { Movimiento, PendienteMes } from "@/models/dominio";
@@ -31,10 +30,9 @@ interface Ajuste {
  * este mes. Propone monto, fecha y quién paga; se ajusta lo que cambió y se
  * registra con un clic.
  *
- * Con el corte de ingresos activo, la lista se agrupa por la quincena que
- * paga cada cosa (el ingreso de fin de mes paga la primera; el del 15, la
- * segunda), con las cuotas de deudas y el día a día de cada una. Antes eso
- * era un panel aparte que repetía los mismos pagos.
+ * Con el corte de ingresos activo, arriba va una línea por quincena: cuánto
+ * entra, cuánto se va en pagos y día a día, y cuánto queda. Probamos meter la
+ * lista dentro de cada quincena y estiraba demasiado la pantalla.
  */
 export function FijosDelMes({ mes }: { mes: string }) {
   const { idA, crear, crearVarias, editar, borrar, ladoDe, pendientes_mes, movimientos, deudas, gastos, hogar } =
@@ -340,74 +338,23 @@ export function FijosDelMes({ mes }: { mes: string }) {
     );
   };
 
-  // Dentro de una quincena, cada pago del plan vuelve a su fila completa; la
-  // cuota de una deuda no se registra aquí, así que es solo una línea.
-  const porIdFijo = new Map(fijos.map((f) => [f.gasto.id, f]));
-  const porIdExtra = new Map(extras.map((e) => [e.p.id, e]));
-  const filaDelPlan = (p: PagoQuincena) => {
-    if (p.origen.tipo === "fijo") {
-      const f = porIdFijo.get(p.origen.id);
-      return f ? renderFijo(f) : null;
-    }
-    if (p.origen.tipo === "extra") {
-      const e = porIdExtra.get(p.origen.id);
-      return e ? renderExtra(e) : null;
-    }
-    return (
-      <li key={`deuda-${p.origen.id}`} className={css.fijoLinea}>
-        <span>{p.nombre}</span>
-        <span className={css.quincenaPagoDia}>{p.dia ? `día ${p.dia}` : "sin día"}</span>
-        <b className="num">{$(p.monto)}</b>
-      </li>
-    );
-  };
-
-  const tarjeta = (q: Quincena) => (
-    <article key={q.numero} className={`bordeViajero ${css.quincena}`} data-actual={q.actual}>
-      <header className={css.quincenaCabeza}>
-        <h3 className={css.quincenaTitulo}>
-          {q.numero === 1 ? "Del 1 al 14" : `Del 15 al ${q.hasta.slice(8)}`}
-        </h3>
-        {q.actual && <Estado tono="ok">En curso</Estado>}
-      </header>
-
-      <p className={css.quincenaEntra}>
-        {q.numero === 1 ? "La paga el ingreso de fin de mes" : "La paga el ingreso del 15"}
-        <b className="num">
-          {q.estimado ? "≈ " : ""}
-          {$(q.ingreso)}
-        </b>
-        {q.estimado && <small>aún no llega: es la mitad del ingreso presupuestado</small>}
-      </p>
-
-      <ul className={css.fijos}>
-        {q.pagos.map(filaDelPlan)}
-        <li className={css.fijoLinea}>
-          <span>Día a día (mercado, antojos…)</span>
-          <span className={css.quincenaPagoDia}>estimado</span>
-          <b className="num">≈ {$(q.diaADia)}</b>
-        </li>
-      </ul>
-
-      <p className={css.quincenaLibre} data-negativo={q.libre < 0}>
-        {q.libre >= 0 ? "Queda libre" : "Faltarían"}{" "}
-        <span className="num">
-          <Cifra valor={Math.abs(q.libre)} formato={$} />
-        </span>
-      </p>
-
-      {q.actual && q.gastado > 0 && (
-        <p className={css.quincenaGastado}>
-          Llevan <b className="num">{$(q.gastado)}</b> gastados en esta quincena.
-        </p>
-      )}
-      {q.libre < 0 && (
-        <p className={css.quincenaAviso}>
-          No cuadra sola: muevan un pago de fecha con su «día de pago» en Presupuesto, o aparten
-          esa plata del otro ingreso.
-        </p>
-      )}
-    </article>
+  // El plan de quincenas va como resumen de una línea por quincena: la lista
+  // de abajo ya tiene cada pago, y repetirlos en tarjetas estiraba la pantalla.
+  const resumenQuincena = (q: Quincena) => (
+    <div key={q.numero} className={css.quincenaResumen} data-actual={q.actual} data-negativo={q.libre < 0}>
+      <span className={css.quincenaResumenTitulo}>
+        {q.numero === 1 ? "Del 1 al 14" : `Del 15 al ${q.hasta.slice(8)}`}
+        {q.actual && <small> · en curso</small>}
+      </span>
+      <span className={css.quincenaResumenCuenta}>
+        entra {q.estimado ? "≈ " : ""}
+        {$(q.ingreso)} · pagos {$(q.totalPagos)} · día a día ≈ {$(q.diaADia)}
+      </span>
+      <b className={`num ${css.quincenaResumenLibre}`}>
+        {q.libre >= 0 ? "queda " : "faltan "}
+        {$(Math.abs(q.libre))}
+      </b>
+    </div>
   );
 
   return (
@@ -416,9 +363,8 @@ export function FijosDelMes({ mes }: { mes: string }) {
         <div>
           <h2>Pagos de {nombrePeriodo(`${mes}-01`)}</h2>
           <p className="nota">
-            {plan
-              ? "Cada ingreso paga una quincena: el de fin de mes, la primera; el del 15, la segunda. Ajusten el monto si cambió y regístrenlos de una vez."
-              : "La lista de chequeo del mes: los fijos del presupuesto más lo que resultó solo este mes. Ajusten el monto si cambió y regístrenlos de una vez."}
+            La lista de chequeo del mes: los fijos del presupuesto más lo que resultó solo este
+            mes. Ajusten el monto si cambió y regístrenlos de una vez.
           </p>
         </div>
         {totalLista > 0 &&
@@ -431,15 +377,13 @@ export function FijosDelMes({ mes }: { mes: string }) {
           ))}
       </header>
 
-      {plan ? (
-        <div className={css.quincenas}>{plan.map(tarjeta)}</div>
-      ) : (
-        totalLista > 0 && (
-          <ul className={css.fijos}>
-            {fijos.map(renderFijo)}
-            {extras.map(renderExtra)}
-          </ul>
-        )
+      {plan && <div className={css.quincenasResumen}>{plan.map(resumenQuincena)}</div>}
+
+      {totalLista > 0 && (
+        <ul className={css.fijos}>
+          {fijos.map(renderFijo)}
+          {extras.map(renderExtra)}
+        </ul>
       )}
 
       {totalLista === 0 && sinMes === 0 && (

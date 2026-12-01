@@ -10,7 +10,7 @@ import { useHormigas } from "@/hooks/useHormigas";
 import { useMoneda } from "@/hooks/useMoneda";
 import { mesSiguiente } from "@/lib/contable";
 import { efectoDeAbonar } from "@/lib/deudas";
-import { pagosQueSeRepiten, proyectarAlCierre, tendenciaHormiga } from "@/lib/habitos";
+import { proyectarAlCierre, tendenciaHormiga } from "@/lib/habitos";
 import { aNumero, enMeses, hoyISO, nombrePeriodo, porcentaje } from "@/lib/formato";
 import css from "./Habitos.module.css";
 
@@ -21,11 +21,12 @@ function mesAnterior(mes: string): string {
 
 /**
  * Los hábitos que no se ven en un mes cualquiera: las compras pequeñas que
- * sumadas pesan, y los pagos que se repiten solos. Las hormigas se miran mes
- * a mes, con el total real de cada uno; la tendencia larga vive en Histórico.
+ * sumadas pesan. Se miran mes a mes, con el total real de cada uno; la
+ * tendencia larga vive en Histórico. (Hubo una lista de "pagos que se
+ * repiten"; se quitó porque esos pagos ya están en el presupuesto como fijos.)
  */
 export function Habitos() {
-  const { movimientos, deudas, hogar } = useHogar();
+  const { deudas, hogar } = useHogar();
   const f = useFinanzas();
   const { $ } = useMoneda();
   const { umbral, setUmbral, serie } = useHormigas();
@@ -37,10 +38,6 @@ export function Habitos() {
   const [recorte, setRecorte] = useState(50);
 
   const h = serie.find((x) => x.mes === mes) ?? { mes, compras: 0, total: 0, grupos: [], puntuales: [] };
-  const repetidos = useMemo(
-    () => pagosQueSeRepiten(movimientos, hoyISO().slice(0, 7)),
-    [movimientos],
-  );
 
   // El mes en curso va a medias: para el recorte y el año se usa a dónde
   // llegaría al ritmo de hoy, no lo que lleva. Un mes terminado es su total.
@@ -62,7 +59,6 @@ export function Habitos() {
   );
   const { comparable, mesesGanados, interesesEvitados } = efecto;
 
-  const totalRepetidos = repetidos.reduce((s, r) => s + r.mensual, 0);
 
   return (
     <>
@@ -257,61 +253,6 @@ export function Habitos() {
           />
         </section>
       )}
-
-      <section className="panel">
-        <header>
-          <div>
-            <h2>Pagos que se repiten</h2>
-            <p className="nota">
-              El mismo concepto, en dos o más meses, por montos parecidos: suscripciones, planes y
-              mensualidades. Se renuevan solos, así que vale la pena revisar si todos siguen
-              valiendo lo que cuestan. El que lleve más de dos meses sin cobrarse sale solo de la
-              lista.
-            </p>
-          </div>
-          {totalRepetidos > 0 && (
-            <span className="eyebrow">
-              {$(totalRepetidos)} al mes · {$(totalRepetidos * 12)} al año
-            </span>
-          )}
-        </header>
-
-        {repetidos.length === 0 ? (
-          <p className="vacio">
-            Todavía no hay pagos repetidos: aparecen cuando el mismo concepto se registra en al
-            menos dos meses.
-          </p>
-        ) : (
-          <div className="tablaScroll">
-            <table className="datos" style={{ minWidth: 480 }}>
-              <thead>
-                <tr>
-                  <th>Concepto</th>
-                  <th>Visto por última vez</th>
-                  <th className="r">Meses vistos</th>
-                  <th className="r">Al mes</th>
-                  <th className="r">Al año</th>
-                </tr>
-              </thead>
-              <tbody>
-                {repetidos.map((r) => (
-                  <tr key={r.concepto}>
-                    <td style={{ padding: "9px 8px" }}>{r.concepto}</td>
-                    <td style={{ fontSize: 12.5, color: "var(--ink-2)", textTransform: "capitalize" }}>
-                      {nombrePeriodo(`${r.ultimoMes}-01`)}
-                    </td>
-                    <td className="r num">{r.meses}</td>
-                    <td className="r num">{$(r.mensual)}</td>
-                    <td className="r num" style={{ color: "var(--a-ink)", fontWeight: 600 }}>
-                      {$(r.anual)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
     </>
   );
 }

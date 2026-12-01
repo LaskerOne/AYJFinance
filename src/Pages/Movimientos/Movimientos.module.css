@@ -543,132 +543,6 @@
   color: var(--crit-ink);
 }
 
-/* --- plan de quincenas ----------------------------------------------------- */
-.quincenas {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-top: 14px;
-}
-@media (max-width: 760px) {
-  .quincenas {
-    grid-template-columns: 1fr;
-  }
-}
-.quincena {
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  padding: 15px 17px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.quincena[data-actual="true"] {
-  border-color: color-mix(in srgb, var(--a) 40%, var(--line));
-  background: var(--grad-hero);
-  box-shadow: var(--shadow), var(--luz-borde);
-}
-.quincenaCabeza {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.quincenaTitulo {
-  font-size: 15px;
-}
-.quincenaEntra {
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-  font-size: 12.5px;
-  color: var(--ink-2);
-}
-.quincenaEntra b {
-  font-size: 15px;
-  color: var(--ink);
-}
-.quincenaEntra small {
-  flex-basis: 100%;
-  color: var(--ink-3);
-}
-.quincenaPagos {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 12.5px;
-}
-.quincenaPagos li {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  gap: 10px;
-  align-items: baseline;
-}
-.quincenaPagos li[data-registrado="true"] {
-  color: var(--ink-3);
-}
-.quincenaPagoNombre {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.quincenaPagoDia {
-  font-family: var(--cifras);
-  font-variant-numeric: tabular-nums;
-  font-size: 11px;
-  color: var(--ink-3);
-}
-.quincenaDiaADia {
-  border-top: 1px dashed var(--line-2);
-  padding-top: 6px;
-  color: var(--ink-2);
-}
-.quincenaLibre {
-  margin: 2px 0 0;
-  font-size: 13px;
-  color: var(--ink-2);
-}
-.quincenaLibre .num {
-  font-family: var(--display);
-  font-weight: 700;
-  font-size: 21px;
-  color: var(--a-ink);
-  margin-left: 6px;
-}
-.quincenaLibre[data-negativo="true"] .num {
-  color: var(--crit-ink);
-}
-.quincenaGastado {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--ink-2);
-}
-.quincenaAviso {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--warn-ink);
-}
-
-/* La categoría que propuso el oráculo al escribir el concepto. */
-.sugerenciaCategoria {
-  font-size: 11px;
-  color: var(--b-ink);
-}
-.extraCasilla {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  color: var(--ink-2);
-  cursor: pointer;
-}
-
 /* --- desglose del balance ------------------------------------------------- */
 .desglose {
   display: grid;
@@ -699,41 +573,6 @@ table td input.fechaFila {
   font-size: 12.5px;
   color: var(--ink-2);
   width: 8.5em;
-}
-
-/* --- pagos del mes dentro de las quincenas --------------------------------- */
-/* La tarjeta mide media pantalla: la fila de un pago se apila como en el
-   celular en vez de pelear por las cinco columnas del ancho completo. */
-.quincena .fijo {
-  grid-template-columns: 22px 1fr 1fr;
-}
-.quincena .fijoConcepto,
-.quincena .fijoFecha {
-  grid-column: 2 / -1;
-}
-.quincena .fijo[data-registrado="true"] {
-  grid-template-columns: 22px 1fr;
-}
-.quincena .fijoHecho {
-  grid-column: 2;
-  text-align: left;
-}
-
-/* Una línea informativa del plan (cuota de deuda, día a día): no se registra
-   aquí, así que no lleva casilla ni campos. */
-.fijoLinea {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px 8px 16px;
-  border: 1px dashed var(--line);
-  border-radius: var(--r-md);
-  color: var(--ink-2);
-  font-size: 13px;
-}
-.fijoLinea > span:first-child {
-  flex: 1;
-  min-width: 0;
 }
 
 /* --- gastos frecuentes ---------------------------------------------------- */
@@ -786,4 +625,86 @@ table td input.fechaFila {
 }
 .guardarFrecuente:hover {
   text-decoration: underline;
+}
+
+/* --- secciones plegables (como la regla 50/30/20 del resumen) ------------- */
+.plegableCabeza {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.plegableCabeza::-webkit-details-marker {
+  display: none;
+}
+.plegableCabeza h2 {
+  margin: 0;
+}
+.plegableFlecha {
+  display: inline-block;
+  color: var(--a-ink);
+  font-size: 12px;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.plegable[open] .plegableFlecha {
+  transform: rotate(90deg);
+}
+.plegableResumen {
+  margin-left: auto;
+}
+.plegableCuerpo {
+  margin-top: 14px;
+}
+
+/* --- resumen de quincenas en Pagos del mes --------------------------------- */
+.quincenasResumen {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+@media (max-width: 760px) {
+  .quincenasResumen {
+    grid-template-columns: 1fr;
+  }
+}
+.quincenaResumen {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "titulo libre" "cuenta libre";
+  align-items: center;
+  column-gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.quincenaResumen[data-actual="true"] {
+  border-color: color-mix(in srgb, var(--a) 45%, var(--line));
+}
+.quincenaResumenTitulo {
+  grid-area: titulo;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 13px;
+}
+.quincenaResumenTitulo small {
+  font-weight: 400;
+  color: var(--a-ink);
+}
+.quincenaResumenCuenta {
+  grid-area: cuenta;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.quincenaResumenLibre {
+  grid-area: libre;
+  font-size: 14px;
+  color: var(--ok-ink);
+  white-space: nowrap;
+}
+.quincenaResumen[data-negativo="true"] .quincenaResumenLibre {
+  color: var(--crit-ink);
 }

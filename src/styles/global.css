@@ -412,8 +412,12 @@ input[type="range"]:hover::-webkit-slider-thumb {
   border-radius: var(--r-sm);
   color: var(--a-ink);
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 48%, rgba(0, 0, 0, 0.16)) !important;
-  filter: drop-shadow(0 0 calc(var(--neon) * 8px) color-mix(in srgb, currentColor calc(var(--neon) * 80%), transparent))
-    saturate(calc(1 + var(--neon) * 0.3));
+  /* El brillo en reposo (--brillo, lo pone quien usa la barra) y el del
+     mouse (--neon) no se suman: manda el mayor, para que una barra al límite
+     no se apague ni se pase de intensa al pasar encima. */
+  --luz: max(var(--neon), var(--brillo, 0));
+  filter: drop-shadow(0 0 calc(var(--luz) * 10px) color-mix(in srgb, currentColor calc(var(--luz) * 85%), transparent))
+    saturate(calc(1 + var(--luz) * 0.35));
   transition: width var(--t-2);
 }
 /* La marca del presupuesto: blanco metálico con halo. Neutra a propósito:
@@ -622,6 +626,21 @@ table.datos tbody tr:nth-child(n + 10) { animation-delay: 300ms; }
    de ella; --foco es lo mismo para el elemento puntual bajo el mouse. Están
    registradas como número para que la transición las anime y los colores se
    intensifiquen poco a poco en vez de encenderse de golpe. */
+/* Lo que ya pasó del límite late: llama la atención sin gritar. */
+.barra[data-pulso] .fill {
+  animation: latido 2.4s ease-in-out infinite;
+}
+@keyframes latido {
+  50% {
+    filter: drop-shadow(0 0 14px color-mix(in srgb, currentColor 90%, transparent)) saturate(1.4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .barra[data-pulso] .fill {
+    animation: none;
+  }
+}
+
 @property --neon {
   syntax: "<number>";
   inherits: true;

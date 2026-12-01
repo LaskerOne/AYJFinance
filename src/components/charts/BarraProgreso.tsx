@@ -6,6 +6,12 @@ interface Props {
   tituloMarca?: string;
   alto?: number;
   etiqueta: string;
+  /** Brillo de neón en reposo, 0–1. Sin él, la barra solo brilla al pasar
+   *  el mouse; con él, brilla sola en esa medida (y el mouse la enciende
+   *  del todo). */
+  brillo?: number;
+  /** Late suavemente: para lo que ya pasó del límite. */
+  pulso?: boolean;
 }
 
 /** Barra de avance con marca de objetivo opcional. */
@@ -16,12 +22,15 @@ export function BarraProgreso({
   tituloMarca,
   alto = 12,
   etiqueta,
+  brillo = 0,
+  pulso = false,
 }: Props) {
   const ancho = Math.max(0, Math.min(1, fraccion)) * 100;
   return (
     <div
       className="barra"
-      style={{ height: `${alto}px` }}
+      data-pulso={pulso || undefined}
+      style={{ height: `${alto}px`, ["--brillo" as string]: Math.max(0, Math.min(1, brillo)).toFixed(3) }}
       role="progressbar"
       aria-label={etiqueta}
       aria-valuenow={Math.round(fraccion * 100)}

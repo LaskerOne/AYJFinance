@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Cifra } from "@/components/ui/Cifra";
-import { AreaGlow } from "@/components/charts/AreaGlow";
+import { RitmoMes } from "@/components/charts/RitmoMes";
 import { Estado, Etiqueta } from "@/components/ui/Etiqueta";
 import { CampoMoneda } from "@/components/ui/CampoMoneda";
 import { SelectorPersona } from "@/components/ui/SelectorPersona";
@@ -10,17 +10,16 @@ import { useFinanzas } from "@/hooks/useFinanzas";
 import { useMoneda } from "@/hooks/useMoneda";
 import { useCategorias } from "@/hooks/useCategorias";
 import { useConceptos } from "@/hooks/useConceptos";
-import { BarraApilada, type Segmento } from "@/components/charts/BarraApilada";
 import { esGastoExtraordinario, gastoMensual, totalesPorClase } from "@/lib/calculos";
 import { categoriaSugerida } from "@/lib/categorizar";
 import { yaEsFrecuente } from "@/lib/conceptos";
+import { ritmoDelMes } from "@/lib/ritmo";
 import { atribuidoAOtroMes, ingresoDeOtroMes, mesContable, mesSiguiente } from "@/lib/contable";
 import { EnlaceEditar } from "@/components/ui/EnlaceEditar";
 import { aNumero, fechaCorta, hoyISO, nombrePeriodo } from "@/lib/formato";
 import {
   CATEGORIAS,
   CATEGORIAS_INGRESO,
-  COLOR_CATEGORIA_INGRESO,
   type ClaseMovimiento,
 } from "@/models/dominio";
 import {
@@ -187,42 +186,16 @@ export function Movimientos() {
 
   const presupuestoTotal = comparativa.reduce((s, c) => s + c.presupuesto, 0);
   const desviacion = gastosCorrientes - presupuestoTotal;
+  const ritmo = useMemo(
+    () => ritmoDelMes(delMes, mes, hoyISO(), presupuestoTotal),
+    [delMes, mes, presupuestoTotal],
+  );
   const balanceMes = ingresosMes - gastosMes;
   // Por separado, porque sin estas dos pistas el balance no coincide con la
   // cuenta que uno hace a mano: sumar las quincenas con fecha del mes y
   // restar todo lo que se pagó, cuotas incluidas.
   const ingresoAdelantado = useMemo(() => ingresoDeOtroMes(delMes, corte), [delMes, corte]);
   const { cuotas: cuotasDeudas } = useFinanzas();
-
-  // Gasto corriente acumulado día a día del mes que se está viendo. En el
-  // mes corriente llega hasta hoy; en uno cerrado, hasta su último día.
-  const acumulado = useMemo(() => {
-    const [a, m] = mes.split("-").map(Number);
-    const esActual = mes === mesDe(hoyISO());
-    const dias = esActual ? Math.max(2, new Date().getDate()) : new Date(a, m, 0).getDate();
-    const porDia = Array.from({ length: dias }, () => 0);
-    for (const mov of delMes) {
-      if (mov.clase !== "gasto" || mov.extraordinario) continue;
-      const dia = Number(mov.fecha.slice(8, 10));
-      if (dia >= 1 && dia <= dias) porDia[dia - 1] += Number(mov.monto);
-    }
-    const suma: number[] = [];
-    for (const [i, v] of porDia.entries()) suma.push((suma[i - 1] ?? 0) + v);
-    return suma;
-  }, [delMes, mes]);
-
-  // De dónde vino el dinero que entró este mes.
-  const fuentes: Segmento[] = useMemo(
-    () =>
-      CATEGORIAS_INGRESO.map((fuente) => ({
-        nombre: fuente,
-        color: COLOR_CATEGORIA_INGRESO[fuente],
-        valor: delMes
-          .filter((m) => m.clase === "ingreso" && m.categoria === fuente)
-          .reduce((s, m) => s + Number(m.monto), 0),
-      })).filter((s) => s.valor > 0),
-    [delMes],
-  );
 
   const agregar = async (e: FormEvent) => {
     e.preventDefault();
@@ -308,40 +281,28 @@ export function Movimientos() {
           </div>
         </div>
         <div className="heroGrafico">
-          <span className="eyebrow">Gasto corriente acumulado</span>
-          <AreaGlow
-            puntos={acumulado}
-            etiqueta={`Gasto corriente acumulado de ${nombrePeriodo(`${mes}-01`)} contra el presupuesto`}
-            etiquetaX={(i) => `día ${i + 1}`}
-            referencia={presupuestoTotal}
-            etiquetaReferencia="Presupuesto"
-            color="--a-ink"
-            alto={185}
+          <span className="eyebrow">Ritmo del gasto corriente</span>
+          <RitmoMes
+            ritmo={ritmo}
+            etiqueta={`Gasto corriente de ${nombrePeriodo(`${mes}-01`)} día a día contra el ritmo del presupuesto`}
+            alto={200}
           />
+          {ritmo.hastaDia > 0 && presupuestoTotal > 0 && (
+            <div className="heroChips">
+              <Estado tono={ritmo.diferencia > 0 ? "warn" : "ok"}>
+                {$(Math.abs(ritmo.diferencia))} {ritmo.diferencia > 0 ? "por encima" : "por debajo"} del ritmo
+              </Estado>
+              {ritmo.proyeccion !== null && (
+                <Estado tono={ritmo.proyeccion > presupuestoTotal ? "crit" : "neutro"}>
+                  A este ritmo cierran en {$(ritmo.proyeccion)}
+                </Estado>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
       <FijosDelMes mes={mes} />
-
-
-      {/* Entró, salió y la desviación ya viven en el héroe: una fila de
-          tarjetas repitiéndolos era ruido. */}
-      {fuentes.length > 0 && (
-        <section className="panel">
-          <header>
-            <div>
-              <h2>De dónde vino</h2>
-              <p className="nota">Los ingresos del mes, por fuente.</p>
-            </div>
-          </header>
-          <BarraApilada
-            segmentos={fuentes}
-            total={ingresosMes}
-            alto={18}
-            etiqueta="Ingresos del mes por fuente"
-          />
-        </section>
-      )}
 
       <section className="panel">
         <header>
