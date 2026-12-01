@@ -3,6 +3,7 @@ import {
   calcularFinanzas,
   esGastoCorriente,
   esGastoExtraordinario,
+  esAporteAMeta,
   esGastoNoPlaneado,
   esPagoDeCuota,
   gastoMensual,
@@ -213,6 +214,7 @@ describe("totalesPorClase", () => {
       gastos: 1_050_000,
       extraordinarios: 800_000,
       cuotas: 0,
+      aportes: 0,
       corrientes: 250_000,
     });
   });
@@ -236,12 +238,14 @@ describe("totalesPorClase", () => {
       gastos: 0,
       extraordinarios: 0,
       cuotas: 0,
+      aportes: 0,
       corrientes: 0,
     });
   });
 
   it("sin movimientos todo es cero", () => {
-    expect(totalesPorClase([])).toEqual({ ingresos: 0, gastos: 0, extraordinarios: 0, cuotas: 0, corrientes: 0 });
+    expect(totalesPorClase([])).toEqual({ ingresos: 0, gastos: 0, extraordinarios: 0, cuotas: 0,
+      aportes: 0, corrientes: 0 });
   });
 });
 
@@ -347,6 +351,29 @@ describe("cuotas pagadas (movimientos con deuda_id)", () => {
     expect(t.gastos).toBe(980_000);
     expect(t.cuotas).toBe(300_000);
     expect(t.corrientes + t.extraordinarios + t.cuotas).toBe(t.gastos);
+    expect(t.corrientes).toBe(180_000);
+  });
+});
+
+describe("aportes a metas (movimientos con meta_id)", () => {
+  const aporte = movimiento({ clase: "gasto", monto: 300_000, meta_id: "colchon" });
+  const cuota = movimiento({ clase: "gasto", monto: 200_000, deuda_id: "nu" });
+  const mercado = movimiento({ clase: "gasto", monto: 180_000 });
+  const extra = movimiento({ clase: "gasto", monto: 90_000, extraordinario: true });
+
+  it("un aporte sale de la cuenta pero es ahorro: ni gasto corriente, ni extraordinario, ni hormiga", () => {
+    expect(esAporteAMeta(aporte)).toBe(true);
+    expect(esGastoCorriente(aporte)).toBe(false);
+    expect(esGastoExtraordinario({ ...aporte, extraordinario: true })).toBe(false);
+    expect(esGastoNoPlaneado(aporte)).toBe(false);
+    expect(esAporteAMeta(cuota)).toBe(false);
+  });
+
+  it("lo que salió siempre suma corrientes + extraordinarios + cuotas + aportes", () => {
+    const t = totalesPorClase([aporte, cuota, mercado, extra]);
+    expect(t.aportes).toBe(300_000);
+    expect(t.cuotas).toBe(200_000);
+    expect(t.corrientes + t.extraordinarios + t.cuotas + t.aportes).toBe(t.gastos);
     expect(t.corrientes).toBe(180_000);
   });
 });

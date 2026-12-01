@@ -49,25 +49,35 @@ export function poderAdquisitivo(monto: number, inflacionPct: number, anios: num
 // el suyo a mano y uno de ellos, en hábitos, se llamaba "corriente" aunque era
 // el otro.
 
-type MovimientoClasificable = Pick<Movimiento, "clase" | "extraordinario" | "gasto_id" | "pendiente_id"> &
-  Partial<Pick<Movimiento, "deuda_id">>;
+/** Lo que ata un movimiento a una deuda o a una meta (0023 y 0024). */
+type Vinculos = Partial<Pick<Movimiento, "deuda_id" | "meta_id">>;
 
-/** Gasto del día a día: el que se compara con el presupuesto. La cuota de
- *  una deuda sale de la cuenta pero no es gasto del presupuesto: va aparte. */
-export function esGastoCorriente(m: Pick<Movimiento, "clase" | "extraordinario"> & Partial<Pick<Movimiento, "deuda_id">>): boolean {
-  return m.clase === "gasto" && !m.extraordinario && !m.deuda_id;
+type MovimientoClasificable = Pick<Movimiento, "clase" | "extraordinario" | "gasto_id" | "pendiente_id"> & Vinculos;
+
+/** Sale de la cuenta pero no es gasto del presupuesto: la cuota de una deuda
+ *  o el aporte a una meta. Va aparte en el balance y en el cierre. */
+function esPagoAtado(m: Vinculos): boolean {
+  return Boolean(m.deuda_id) || Boolean(m.meta_id);
+}
+
+/** Gasto del día a día: el que se compara con el presupuesto. */
+export function esGastoCorriente(m: Pick<Movimiento, "clase" | "extraordinario"> & Vinculos): boolean {
+  return m.clase === "gasto" && !m.extraordinario && !esPagoAtado(m);
 }
 
 /** Pago de la cuota de una deuda, registrado desde Pagos del mes. */
-export function esPagoDeCuota(m: Pick<Movimiento, "clase"> & Partial<Pick<Movimiento, "deuda_id">>): boolean {
+export function esPagoDeCuota(m: Pick<Movimiento, "clase"> & Vinculos): boolean {
   return m.clase === "gasto" && Boolean(m.deuda_id);
 }
 
+/** Aporte a una meta, registrado desde Pagos del mes: es ahorro. */
+export function esAporteAMeta(m: Pick<Movimiento, "clase"> & Vinculos): boolean {
+  return m.clase === "gasto" && Boolean(m.meta_id) && !m.deuda_id;
+}
+
 /** Gasto puntual que se aparta para no deformar la comparación con el presupuesto. */
-export function esGastoExtraordinario(
-  m: Pick<Movimiento, "clase" | "extraordinario"> & Partial<Pick<Movimiento, "deuda_id">>,
-): boolean {
-  return m.clase === "gasto" && Boolean(m.extraordinario) && !m.deuda_id;
+export function esGastoExtraordinario(m: Pick<Movimiento, "clase" | "extraordinario"> & Vinculos): boolean {
+  return m.clase === "gasto" && Boolean(m.extraordinario) && !esPagoAtado(m);
 }
 
 /**
@@ -86,28 +96,39 @@ export interface TotalesPorClase {
   extraordinarios: number;
   /** Cuotas de deudas pagadas (movimientos con deuda_id). */
   cuotas: number;
-  /** gastos − extraordinarios − cuotas: lo que se compara con el presupuesto. */
+  /** Aportes a metas (movimientos con meta_id): ahorro, no gasto. */
+  aportes: number;
+  /** gastos − extraordinarios − cuotas − aportes: lo que se compara con el presupuesto. */
   corrientes: number;
 }
 
 /** Cuánto entró y cuánto salió en un grupo de movimientos (un mes, una semana). */
 export function totalesPorClase(
-  movimientos: Array<Pick<Movimiento, "clase" | "extraordinario" | "monto"> & Partial<Pick<Movimiento, "deuda_id">>>,
+  movimientos: Array<Pick<Movimiento, "clase" | "extraordinario" | "monto"> & Vinculos>,
 ): TotalesPorClase {
   let ingresos = 0;
   let gastos = 0;
   let extraordinarios = 0;
   let cuotas = 0;
+  let aportes = 0;
   for (const m of movimientos) {
     const monto = Number(m.monto);
     if (m.clase === "ingreso") ingresos += monto;
     else if (m.clase === "gasto") {
       gastos += monto;
       if (m.deuda_id) cuotas += monto;
+      else if (m.meta_id) aportes += monto;
       else if (m.extraordinario) extraordinarios += monto;
     }
   }
-  return { ingresos, gastos, extraordinarios, cuotas, corrientes: gastos - extraordinarios - cuotas };
+  return {
+    ingresos,
+    gastos,
+    extraordinarios,
+    cuotas,
+    aportes,
+    corrientes: gastos - extraordinarios - cuotas - aportes,
+  };
 }
 
 export interface EntradaCalculo {

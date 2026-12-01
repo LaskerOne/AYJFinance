@@ -61,7 +61,7 @@ function sumarDias(iso: string, n: number): string {
 }
 
 export function Movimientos() {
-  const { movimientos, gastos, deudas, crear, editar, borrar, ladoDe, idA, hogar, reglas } = useHogar();
+  const { movimientos, gastos, deudas, metas, crear, editar, borrar, ladoDe, idA, hogar, reglas } = useHogar();
   const corte = hogar?.corte_ingresos ?? null;
   const { $ } = useMoneda();
   const { opciones: opcionesCategoria, etiqueta: etiquetaCategoria } = useCategorias();
@@ -199,12 +199,18 @@ export function Movimientos() {
   const cuotasMes = useCuotasDelMes(mes);
   const cuotasSinRegistrar = cuotasMes.filter((c) => !c.registrado).reduce((s, c) => s + c.monto, 0);
 
-  // Borrar una cuota devuelve al saldo de su deuda lo que le había bajado.
+  // Borrar una cuota devuelve al saldo de su deuda lo que le había bajado;
+  // borrar un aporte le quita a la meta lo que le había sumado.
   const borrarMovimiento = async (m: (typeof movimientos)[number]) => {
     const ok = await borrar("movimientos", m.id);
+    if (!ok) return;
     const d = m.deuda_id ? deudas.find((x) => x.id === m.deuda_id) : undefined;
-    if (ok && d && Number(m.capital) > 0) {
+    if (d && Number(m.capital) > 0) {
       await editar("deudas", d.id, { saldo: Number(d.saldo) + Number(m.capital) });
+    }
+    const meta = m.meta_id ? metas.find((x) => x.id === m.meta_id) : undefined;
+    if (meta) {
+      await editar("metas", meta.id, { acumulado: Math.max(0, Number(meta.acumulado) - Number(m.monto)) });
     }
   };
 
@@ -269,6 +275,12 @@ export function Movimientos() {
               <>
                 <dt className={css.desgloseSub}>de eso, cuotas de deudas</dt>
                 <dd className={`num ${css.desgloseSub}`}>{$(totalesMes.cuotas)}</dd>
+              </>
+            )}
+            {totalesMes.aportes > 0 && (
+              <>
+                <dt className={css.desgloseSub}>de eso, a metas (ahorro)</dt>
+                <dd className={`num ${css.desgloseSub}`}>{$(totalesMes.aportes)}</dd>
               </>
             )}
           </dl>
@@ -641,6 +653,8 @@ export function Movimientos() {
                       <span className={css.entreUstedes}>Entre ustedes</span>
                     ) : m.deuda_id ? (
                       <span className={css.entreUstedes}>Cuota de deuda</span>
+                    ) : m.meta_id ? (
+                      <span className={css.entreUstedes}>Aporte a meta</span>
                     ) : (
                     <select
                       aria-label={m.clase === "ingreso" ? "Fuente del ingreso" : "Categoría"}
@@ -686,13 +700,13 @@ export function Movimientos() {
                     />
                   </td>
                   <td className="r">
-                    {m.deuda_id ? (
-                      // Cambiar el monto dejaría el saldo de la deuda con el
-                      // capital viejo: para corregirla se borra (el saldo
-                      // vuelve) y se registra de nuevo.
+                    {m.deuda_id || m.meta_id ? (
+                      // Cambiar el monto dejaría el saldo de la deuda (o el
+                      // acumulado de la meta) con el valor viejo: para
+                      // corregirlo se borra (todo vuelve) y se registra de nuevo.
                       <span
                         className="num"
-                        title="Para corregirla, bórrenla y regístrenla de nuevo en Pagos del mes"
+                        title="Para corregirlo, bórrenlo y regístrenlo de nuevo en Pagos del mes"
                       >
                         {$(Number(m.monto))}
                       </span>

@@ -1,4 +1,4 @@
-import type { Deuda, GastoPresupuesto, Movimiento } from "@/models/dominio";
+import type { Deuda, GastoPresupuesto, Meta, Movimiento } from "@/models/dominio";
 import { gastoMensual } from "@/lib/calculos";
 import { esPuntual, faltaMesDePago, tocaEnMes } from "@/lib/proyeccion";
 
@@ -136,7 +136,7 @@ export function cuotasDelMes(deudas: Deuda[], movimientos: Movimiento[], periodo
         const nombre = normalizar(d.nombre);
         parecido =
           delMes.find((m) => {
-            if (m.deuda_id || m.gasto_id || m.pendiente_id || reclamados.has(m.id)) return false;
+            if (m.deuda_id || m.meta_id || m.gasto_id || m.pendiente_id || reclamados.has(m.id)) return false;
             const concepto = normalizar(m.concepto);
             const mismoNombre = nombre.length >= 3 && concepto.includes(nombre);
             const mismoMonto = Math.abs(Number(m.monto) - monto) <= monto * 0.01;
@@ -156,4 +156,50 @@ export function cuotasDelMes(deudas: Deuda[], movimientos: Movimiento[], periodo
         x.fecha.localeCompare(y.fecha) ||
         x.deuda.orden - y.deuda.orden,
     );
+}
+
+export interface AporteDelMes {
+  meta: Meta;
+  /** El aporte mensual, sin pasarse de lo que le falta a la meta. */
+  monto: number;
+  /** Fecha propuesta: hoy en el mes en curso, el día 1 en otro. */
+  fecha: string;
+  /** El movimiento que lo registró, si ya está. */
+  registrado: Movimiento | null;
+  /** Un gasto anotado a mano que parece ser este aporte: mismo mes, sin
+   *  vínculo, y el nombre de la meta en el concepto o el mismo monto. */
+  parecido: Movimiento | null;
+}
+
+/**
+ * Los aportes a metas que tocan en un mes, para registrarlos desde Pagos del
+ * mes. Quedan fuera las metas sin aporte y las ya cumplidas, salvo que su
+ * último aporte se haya registrado este mes (sigue a la vista con su ✓).
+ */
+export function aportesDelMes(metas: Meta[], movimientos: Movimiento[], periodo: string, hoy: string): AporteDelMes[] {
+  const delMes = movimientos.filter((m) => m.fecha.startsWith(periodo) && m.clase === "gasto");
+  const fecha = hoy.startsWith(periodo) ? hoy : `${periodo}-01`;
+  const reclamados = new Set<string>();
+  return metas
+    .filter((m) => Number(m.aporte) > 0)
+    .map((meta): AporteDelMes => {
+      const registrado = delMes.find((m) => m.meta_id === meta.id) ?? null;
+      const falta = Number(meta.objetivo) > 0 ? Number(meta.objetivo) - Number(meta.acumulado) : Infinity;
+      const monto = Math.max(0, Math.min(Number(meta.aporte), falta));
+      let parecido: Movimiento | null = null;
+      if (!registrado) {
+        const nombre = normalizar(meta.nombre);
+        parecido =
+          delMes.find((m) => {
+            if (m.deuda_id || m.meta_id || m.gasto_id || m.pendiente_id || reclamados.has(m.id)) return false;
+            const mismoNombre = nombre.length >= 3 && normalizar(m.concepto).includes(nombre);
+            const mismoMonto = monto > 0 && Math.abs(Number(m.monto) - monto) <= monto * 0.01;
+            return mismoNombre || mismoMonto;
+          }) ?? null;
+        if (parecido) reclamados.add(parecido.id);
+      }
+      return { meta, monto, fecha, registrado, parecido };
+    })
+    .filter((a) => a.monto > 0 || a.registrado)
+    .sort((x, y) => Number(Boolean(x.registrado)) - Number(Boolean(y.registrado)) || x.meta.orden - y.meta.orden);
 }

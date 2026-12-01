@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { gastoMensual } from "@/lib/calculos";
-import { cuotasDelMes, fijosDelMes } from "@/lib/fijos";
+import { aportesDelMes, cuotasDelMes, fijosDelMes } from "@/lib/fijos";
 import type { GastoPresupuesto, Movimiento } from "@/models/dominio";
-import { deuda, gasto, movimiento } from "@/pruebas/fabricas";
+import { deuda, gasto, meta, movimiento } from "@/pruebas/fabricas";
 
 const HOY = "2026-09-20";
 const PERIODO = "2026-09";
@@ -271,5 +271,41 @@ describe("cuotasDelMes: la cuota que ya anotaron a mano", () => {
     const deFijo = movimiento({ id: "c", fecha: "2026-09-05", monto: 300_000, gasto_id: "g1" });
     const otroMes = movimiento({ id: "d", fecha: "2026-08-05", monto: 300_000 });
     expect(cuotasDelMes([nu], [deFijo, otroMes], PERIODO, HOY)[0].parecido).toBeNull();
+  });
+});
+
+describe("aportesDelMes", () => {
+  const metas = [
+    meta({ id: "col", nombre: "Colchón", objetivo: 6_000_000, acumulado: 1_000_000, aporte: 300_000, orden: 0 }),
+    meta({ id: "viaje", nombre: "Viaje", objetivo: 2_000_000, acumulado: 1_900_000, aporte: 300_000, orden: 1 }),
+    meta({ id: "lista", nombre: "Moto", objetivo: 1_000_000, acumulado: 1_000_000, aporte: 200_000, orden: 2 }),
+    meta({ id: "sin", nombre: "Sin aporte", objetivo: 1_000_000, aporte: 0, orden: 3 }),
+  ];
+
+  it("propone el aporte de cada meta, sin pasarse de lo que le falta", () => {
+    const a = aportesDelMes(metas, [], PERIODO, HOY);
+    expect(a.map((x) => [x.meta.id, x.monto])).toEqual([
+      ["col", 300_000],
+      ["viaje", 100_000],
+    ]);
+    expect(a[0].fecha).toBe(HOY);
+  });
+
+  it("marca el registrado del mes y reconoce el que anotaron a mano", () => {
+    const hecho = movimiento({ id: "h", fecha: "2026-09-02", meta_id: "col", monto: 300_000 });
+    const aMano = movimiento({ id: "m", fecha: "2026-09-03", concepto: "Paso al viaje", monto: 50_000 });
+    const a = aportesDelMes(metas, [hecho, aMano], PERIODO, HOY);
+    expect(a.find((x) => x.meta.id === "col")?.registrado?.id).toBe("h");
+    expect(a.find((x) => x.meta.id === "viaje")?.parecido?.id).toBe("m");
+  });
+
+  it("una meta cumplida con su último aporte registrado este mes sigue a la vista", () => {
+    const ultimo = movimiento({ id: "u", fecha: "2026-09-02", meta_id: "lista", monto: 200_000 });
+    expect(aportesDelMes(metas, [ultimo], PERIODO, HOY).map((x) => x.meta.id)).toContain("lista");
+  });
+
+  it("una cuota ya atada a su deuda no se confunde con un aporte", () => {
+    const cuota = movimiento({ id: "c", fecha: "2026-09-02", deuda_id: "nu", monto: 300_000 });
+    expect(aportesDelMes(metas, [cuota], PERIODO, HOY)[0].parecido).toBeNull();
   });
 });

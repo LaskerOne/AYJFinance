@@ -277,6 +277,9 @@ export interface Movimiento {
   deuda_id?: string | null;
   /** Parte de esa cuota que bajó el saldo (cuota − interés del mes). */
   capital?: number | null;
+  /** Meta a la que fue este aporte: sale de la cuenta pero es ahorro, no
+   *  gasto. Ver migración 0024. */
+  meta_id?: string | null;
   huella: string | null;
   nota: string;
   creado_en: string;
