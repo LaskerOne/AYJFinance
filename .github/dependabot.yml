@@ -11,6 +11,12 @@ updates:
     # Las parches y menores de desarrollo llegan juntas en un solo PR para no
     # llenar la lista; las mayores van solas porque pueden romper algo.
     groups:
+      # Excepción: React y sus tipos suben juntos, también en versiones mayores.
+      # Con la 19, Dependabot abrió react-dom y react en PRs separados y ninguno
+      # instalaba solo (#18, #20). Va primero porque cada paquete entra en el
+      # primer grupo que lo nombra.
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
       desarrollo:
         dependency-type: development
         update-types: [minor, patch]
