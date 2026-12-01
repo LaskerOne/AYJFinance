@@ -135,6 +135,8 @@ export interface Finanzas {
   cuotaA: number;
   cuotaB: number;
   cuotaComun: number;
+  /** Cuotas descontadas por nómina: no salen de la cuenta. */
+  cuotasNomina: number;
   deudaTotal: number;
 
   aportes: number;
@@ -219,10 +221,15 @@ export function calcularFinanzas(e: EntradaCalculo): Finanzas {
     .sort((x, y) => y.monto - x.monto);
 
   const cuota = (d: { cuota: number }) => Number(d.cuota);
-  const cuotas = suma(e.deudas, cuota);
-  const cuotaA = suma(e.deudas.filter(deA), cuota);
-  const cuotaB = suma(e.deudas.filter(deB), cuota);
-  const cuotaComun = suma(e.deudas.filter(comun), cuota);
+  // Una cuota que la empresa descuenta de la nómina nunca pasa por la cuenta:
+  // el salario presupuestado ya llega sin ella, y restarla aquí la cobraría
+  // dos veces. Solo cuenta donde se mide la deuda en sí (saldo, simulación).
+  const porCaja = e.deudas.filter((d) => !d.descuento_nomina);
+  const cuotas = suma(porCaja, cuota);
+  const cuotaA = suma(porCaja.filter(deA), cuota);
+  const cuotaB = suma(porCaja.filter(deB), cuota);
+  const cuotaComun = suma(porCaja.filter(comun), cuota);
+  const cuotasNomina = suma(e.deudas.filter((d) => d.descuento_nomina), cuota);
   const deudaTotal = suma(e.deudas, (d) => Number(d.saldo));
 
   const aporte = (m: { aporte: number }) => Number(m.aporte);
@@ -279,7 +286,9 @@ export function calcularFinanzas(e: EntradaCalculo): Finanzas {
     },
   };
 
-  const costoVida = gastos + cuotas;
+  // Si el ingreso se corta, el descuento de nómina también: esa cuota vuelve
+  // a salir del bolsillo, así que el colchón debe cubrirla.
+  const costoVida = gastos + cuotas + cuotasNomina;
   const emergencia = e.metas.filter((m) => m.es_emergencia);
   const fondo = suma(emergencia, (m) => Number(m.acumulado));
 
@@ -298,6 +307,7 @@ export function calcularFinanzas(e: EntradaCalculo): Finanzas {
     porCategoria,
     cuotas,
     cuotaA,
+    cuotasNomina,
     cuotaB,
     cuotaComun,
     deudaTotal,

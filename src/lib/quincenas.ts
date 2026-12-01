@@ -69,6 +69,9 @@ export function planQuincenas(e: EntradaQuincenas): [Quincena, Quincena] {
 
   for (const d of e.deudas) {
     if (Number(d.saldo) <= 0.5 || Number(d.cuota) <= 0) continue;
+    // La cuota por nómina ya se descontó antes de que llegara el salario:
+    // no hay nada que pagar desde la cuenta en ninguna quincena.
+    if (d.descuento_nomina) continue;
     const extras = Number(d.seguro_mensual ?? 0) + Number(d.cuota_manejo ?? 0);
     pagos.push({
       nombre: `Cuota · ${d.nombre || "deuda"}`,

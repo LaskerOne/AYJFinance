@@ -37,7 +37,10 @@ export function Habitos() {
   const [recorte, setRecorte] = useState(50);
 
   const h = serie.find((x) => x.mes === mes) ?? { mes, compras: 0, total: 0, grupos: [], puntuales: [] };
-  const repetidos = useMemo(() => pagosQueSeRepiten(movimientos), [movimientos]);
+  const repetidos = useMemo(
+    () => pagosQueSeRepiten(movimientos, hoyISO().slice(0, 7)),
+    [movimientos],
+  );
 
   // El mes en curso va a medias: para el recorte y el año se usa a dónde
   // llegaría al ritmo de hoy, no lo que lleva. Un mes terminado es su total.
@@ -267,7 +270,8 @@ export function Habitos() {
             <p className="nota">
               El mismo concepto, en dos o más meses, por montos parecidos: suscripciones, planes y
               mensualidades. Se renuevan solos, así que vale la pena revisar si todos siguen
-              valiendo lo que cuestan.
+              valiendo lo que cuestan. El que lleve más de dos meses sin cobrarse sale solo de la
+              lista.
             </p>
           </div>
           {totalRepetidos > 0 && (
@@ -288,6 +292,7 @@ export function Habitos() {
               <thead>
                 <tr>
                   <th>Concepto</th>
+                  <th>Visto por última vez</th>
                   <th className="r">Meses vistos</th>
                   <th className="r">Al mes</th>
                   <th className="r">Al año</th>
@@ -297,6 +302,9 @@ export function Habitos() {
                 {repetidos.map((r) => (
                   <tr key={r.concepto}>
                     <td style={{ padding: "9px 8px" }}>{r.concepto}</td>
+                    <td style={{ fontSize: 12.5, color: "var(--ink-2)", textTransform: "capitalize" }}>
+                      {nombrePeriodo(`${r.ultimoMes}-01`)}
+                    </td>
                     <td className="r num">{r.meses}</td>
                     <td className="r num">{$(r.mensual)}</td>
                     <td className="r num" style={{ color: "var(--a-ink)", fontWeight: 600 }}>

@@ -80,7 +80,7 @@ export function Deudas() {
           <span className="heroDetalle">
             {pendientes.length === 0
               ? "Sin saldos pendientes. Esas cuotas ya pueden irse a las metas."
-              : `${pendientes.length} ${pendientes.length === 1 ? "deuda activa" : "deudas activas"} · ${$(f.cuotas)} en cuotas al mes.`}
+              : `${pendientes.length} ${pendientes.length === 1 ? "deuda activa" : "deudas activas"} · ${$(f.cuotas + f.cuotasNomina)} en cuotas al mes${f.cuotasNomina > 0 ? ` (${$(f.cuotasNomina)} por nómina)` : ""}.`}
           </span>
           <div className="heroChips">
             {pendientes.length > 0 && !plan.estancado && (
@@ -372,6 +372,9 @@ export function Deudas() {
                 <th className="r">Cuota/mes</th>
                 <th className="r" title="Día del mes en que se paga: activa el aviso por correo">Día de pago</th>
                 <th title="Préstamo entre ustedes: aparece en la liquidación del bote">Con la pareja</th>
+                <th title="La cuota se descuenta del salario antes de llegar: no entra al plan de quincenas ni a la plata libre. El salario del presupuesto va neto.">
+                  Por nómina
+                </th>
                 <th />
               </tr>
             </thead>
@@ -452,6 +455,17 @@ export function Deudas() {
                       style={{ width: "auto", accentColor: "var(--a)" }}
                     />
                   </td>
+                  <td style={{ textAlign: "center" }}>
+                    <input
+                      type="checkbox"
+                      aria-label="La cuota se descuenta de la nómina"
+                      checked={Boolean(d.descuento_nomina)}
+                      onChange={(e) =>
+                        void editar("deudas", d.id, { descuento_nomina: e.target.checked })
+                      }
+                      style={{ width: "auto", accentColor: "var(--a)" }}
+                    />
+                  </td>
                   <td>
                     <button
                       className="borrar"
@@ -467,7 +481,8 @@ export function Deudas() {
             <tfoot>
               <tr>
                 <td colSpan={4}>Total en cuotas</td>
-                <td className="r tot">{$(f.cuotas)}</td>
+                <td className="r tot">{$(f.cuotas + f.cuotasNomina)}</td>
+                <td />
                 <td />
                 <td />
                 <td />

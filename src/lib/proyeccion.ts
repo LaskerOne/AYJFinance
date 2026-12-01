@@ -98,7 +98,9 @@ export function proyectarFlujo(e: EntradaProyeccion): MesProyectado[] {
   const total = e.meses ?? 12;
   const desde = e.desde ?? new Date();
 
-  const plazoDeuda = new Map(e.deudas.map((d) => [d.id, mesesConSuCuota(d)]));
+  // Las cuotas por nómina no salen de la caja: el ingreso ya viene neto.
+  const deudasCaja = e.deudas.filter((d) => !d.descuento_nomina);
+  const plazoDeuda = new Map(deudasCaja.map((d) => [d.id, mesesConSuCuota(d)]));
   const plazoMeta = new Map(
     e.metas.map((m) => {
       const falta = Number(m.objetivo) - Number(m.acumulado);
@@ -159,7 +161,7 @@ export function proyectarFlujo(e: EntradaProyeccion): MesProyectado[] {
     }
 
     let cuotas = 0;
-    for (const d of e.deudas) {
+    for (const d of deudasCaja) {
       if (Number(d.saldo) <= 0.5) continue;
       const plazo = plazoDeuda.get(d.id) ?? Infinity;
       if (k < plazo) cuotas += Number(d.cuota);
