@@ -383,6 +383,24 @@ export interface Decision {
 }
 
 /** Nombre de tabla → forma de la fila. Le da tipos al hook genérico. */
+/** Un gasto de siempre, para anotarlo con un toque y siempre con el mismo
+ *  nombre. El movimiento copia estos valores: no guarda un vínculo, así que
+ *  borrar o renombrar un frecuente no toca la historia. Ver migración 0021. */
+export interface Concepto {
+  id: string;
+  hogar_id: string;
+  nombre: string;
+  categoria: Categoria;
+  /** Quién lo paga de costumbre; null = sin especificar. */
+  pagado_por: string | null;
+  pagado_entre_dos: boolean;
+  compartido: boolean;
+  /** Monto de costumbre; null = se escribe cada vez. */
+  monto: number | null;
+  orden: number;
+  creado_en: string;
+}
+
 export interface MapaTablas {
   ingresos: Ingreso;
   gastos_presupuesto: GastoPresupuesto;
@@ -394,6 +412,7 @@ export interface MapaTablas {
   activos: Activo;
   decisiones: Decision;
   pendientes_mes: PendienteMes;
+  conceptos: Concepto;
 }
 
 export type NombreTabla = keyof MapaTablas;
