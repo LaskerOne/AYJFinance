@@ -1,7 +1,8 @@
+import type { ReactElement } from "react";
 import { useTema, type Tema } from "@/hooks/useTema";
 import css from "./SelectorTema.module.css";
 
-const OPCIONES: Array<{ valor: Tema; titulo: string; icono: JSX.Element }> = [
+const OPCIONES: Array<{ valor: Tema; titulo: string; icono: ReactElement }> = [
   {
     valor: "sistema",
     titulo: "Seguir al sistema",
