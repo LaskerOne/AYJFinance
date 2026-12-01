@@ -81,6 +81,12 @@ export type OrigenMovimiento = "manual" | "importado";
 export type Reparto = "proporcional" | "mitad";
 export type EstrategiaDeuda = "avalancha" | "bola";
 
+/** Cómo se nombra cada estrategia en pantalla. */
+export const NOMBRE_ESTRATEGIA: Record<EstrategiaDeuda, string> = {
+  avalancha: "avalancha",
+  bola: "bola de nieve",
+};
+
 /** Cuántas veces cabe en un mes. Debe coincidir con `factor_mensual()` en SQL. */
 export const MULTIPLICADOR_FRECUENCIA: Record<Frecuencia, number> = {
   quincenal: 2,

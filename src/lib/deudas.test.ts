@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   conAbonoUnico,
+  efectoDeAbonar,
   mesEnQueBajaDe,
   mesesConSuCuota,
   ordenarPorEstrategia,
@@ -162,5 +163,40 @@ describe("mesEnQueBajaDe", () => {
     const larga = deuda({ id: "larga", saldo: 10_000, cuota: 100 });
     // Cuotas 350 sobre 1.000 = 35 %. Al terminar la corta (mes 4) quedan 10 %.
     expect(mesEnQueBajaDe([larga, corta], 1_000, 0.3)).toEqual({ mes: 4, deuda: corta });
+  });
+});
+
+describe("efectoDeAbonar", () => {
+  const deudas = [
+    deuda({ id: "t", saldo: 5_000_000, tasa_ea: 28, cuota: 300_000 }),
+    deuda({ id: "c", saldo: 8_000_000, tasa_ea: 16, cuota: 400_000 }),
+  ];
+
+  it("abonar más nunca hace tardar más ni pagar más intereses", () => {
+    for (const adicional of [0, 50_000, 200_000, 1_000_000]) {
+      const e = efectoDeAbonar(deudas, 100_000, adicional, "avalancha");
+      expect(e.comparable).toBe(true);
+      expect(e.mesesGanados).toBeGreaterThanOrEqual(0);
+      expect(e.interesesEvitados).toBeGreaterThanOrEqual(0);
+      expect(e.mesesConAdicional).toBeLessThanOrEqual(e.mesesActual);
+    }
+  });
+
+  it("sin adicional no gana nada", () => {
+    expect(efectoDeAbonar(deudas, 100_000, 0, "bola")).toMatchObject({ mesesGanados: 0, interesesEvitados: 0 });
+  });
+
+  it("los meses ganados son la diferencia entre los dos planes", () => {
+    const e = efectoDeAbonar(deudas, 0, 300_000, "avalancha");
+    expect(e.mesesGanados).toBe(e.mesesActual - e.mesesConAdicional);
+    expect(e.mesesGanados).toBeGreaterThan(0);
+  });
+
+  it("sin deudas no hay nada que comparar", () => {
+    expect(efectoDeAbonar([], 0, 500_000, "avalancha")).toMatchObject({
+      comparable: false,
+      mesesGanados: 0,
+      interesesEvitados: 0,
+    });
   });
 });

@@ -88,7 +88,8 @@ export function leerPlazo(frase: string, hoy = new Date()): number | null {
   if (/en un ano|en 1 ano/.test(t)) return 12;
   if (/en un mes/.test(t)) return 1;
   for (const [i, mes] of MESES.entries()) {
-    if (new RegExp(`(para|en|antes de|a) ${mes}`).test(t)) {
+    // Con límites de palabra: sin ellos "a mayor plazo" se leía como "a mayo".
+    if (new RegExp(`(^|[^a-z0-9])(para|en|antes de|a) ${mes}(?![a-z0-9])`).test(t)) {
       const faltan = (i - hoy.getMonth() + 12) % 12;
       return faltan === 0 ? 12 : faltan;
     }
@@ -96,10 +97,30 @@ export function leerPlazo(frase: string, hoy = new Date()): number | null {
   return null;
 }
 
+/** Si la frase nombra `nombre` como palabra (o su plural), no como pedazo de otra. */
+function nombra(frase: string, nombre: string): boolean {
+  // Se compara palabra por palabra en vez de con una expresión regular: el
+  // nombre puede traer caracteres que en una regex tienen significado.
+  // Separa por todo lo que no es letra ni número: normalizar deja comas y
+  // puntos, y "en ocio," también nombra "ocio".
+  const palabras = frase.split(/[^a-z0-9]+/).filter(Boolean);
+  const buscadas = nombre.split(/[^a-z0-9]+/).filter(Boolean);
+  if (buscadas.length === 0) return false;
+  return palabras.some((_, i) =>
+    buscadas.every((b, j) => {
+      const p = palabras[i + j];
+      if (p === undefined) return false;
+      // La última palabra acepta plural: "mercados" nombra "mercado".
+      return j === buscadas.length - 1 ? p === b || p === `${b}s` || p === `${b}es` : p === b;
+    }),
+  );
+}
+
 function leerCategoria(frase: string, etiqueta: (c: string) => string): string | null {
   const t = normalizar(frase);
   for (const c of CATEGORIAS) {
-    if (t.includes(normalizar(etiqueta(c))) || t.includes(normalizar(c))) return c;
+    // Por palabra completa: con includes, "negocio" contenía "ocio".
+    if (nombra(t, normalizar(etiqueta(c))) || nombra(t, normalizar(c))) return c;
   }
   return null;
 }

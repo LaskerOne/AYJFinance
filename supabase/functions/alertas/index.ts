@@ -330,9 +330,24 @@ ${tip ? `<tr><td style="padding:14px 18px;border-top:1px solid #2c2f34"><div sty
 const moneda = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
 const $ = (n: number) => moneda.format(Math.round(n));
 
+/**
+ * Compara dos textos tardando lo mismo sin importar dónde difieren. Con `!==`
+ * la comparación se corta en el primer carácter distinto, y medir esos
+ * tiempos permitiría adivinar el secreto letra por letra. La longitud sí se
+ * delata, pero el secreto tiene una longitud fija y conocida (64).
+ */
+function igualesEnTiempoConstante(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  if (x.length !== y.length) return false;
+  let diferencia = 0;
+  for (let i = 0; i < x.length; i++) diferencia |= x[i] ^ y[i];
+  return diferencia === 0;
+}
+
 async function atender(req: Request): Promise<Response> {
   const secreto = Deno.env.get("CRON_SECRET");
-  if (!secreto || req.headers.get("x-cron-secret") !== secreto) {
+  if (!secreto || !igualesEnTiempoConstante(req.headers.get("x-cron-secret") ?? "", secreto)) {
     return new Response("No autorizado", { status: 401 });
   }
   // {"prueba": true} calcula y devuelve los avisos sin mandar ni registrar nada.

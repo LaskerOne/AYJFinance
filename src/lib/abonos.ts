@@ -1,4 +1,4 @@
-import { simularDeudas, type Simulacion } from "@/lib/deudas";
+import { simularDeudas, tasaMensual, type Simulacion } from "@/lib/deudas";
 import type { Deuda, EstrategiaDeuda } from "@/models/dominio";
 
 /**
@@ -68,9 +68,15 @@ export function abonoParaTerminarEn(
   meses: number,
 ): number | null {
   if (meses < 1) return null;
-  const saldo = deudas.reduce((s, d) => s + Math.max(0, Number(d.saldo)), 0);
+  // Techo de la búsqueda: el saldo más el interés del primer mes, que se cobra
+  // antes de abonar. Con solo el saldo, una deuda cuya cuota no cubre ese
+  // interés quedaba con un resto y a un mes devolvía null sin razón.
+  const techo = deudas.reduce(
+    (s, d) => s + Math.max(0, Number(d.saldo)) * (1 + tasaMensual(Number(d.tasa_ea))),
+    0,
+  );
   let lo = 0;
-  let hi = saldo; // abonar todo el saldo de una vez siempre alcanza
+  let hi = techo;
   if (simularDeudas(deudas, hi, estrategia, true).meses > meses) return null;
   for (let i = 0; i < 40 && hi - lo > 1_000; i++) {
     const medio = (lo + hi) / 2;

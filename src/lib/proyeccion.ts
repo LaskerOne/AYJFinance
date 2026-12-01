@@ -248,3 +248,24 @@ export function proximaPrima(ingresos: Ingreso[], hoy = new Date()): { mes: stri
   const proximo = mesHoy <= 6 ? 6 : 12;
   return { mes: MESES[proximo - 1], monto: base / 2, enMeses: proximo - mesHoy };
 }
+
+export interface ResumenFlujo {
+  /** Lo que queda sin asignar al final del horizonte. */
+  final: number;
+  /** Meses en que sale más de lo que entra. */
+  mesesEnRojo: number;
+  /** El mes con el neto más bajo; null si no hay meses. */
+  peor: MesProyectado | null;
+  /** Lo que se aporta a metas en todo el horizonte. */
+  aportes: number;
+}
+
+/** Las cifras de cabecera de la proyección, que antes se sacaban en la pantalla. */
+export function resumenDelFlujo(meses: MesProyectado[]): ResumenFlujo {
+  return {
+    final: meses[meses.length - 1]?.acumulado ?? 0,
+    mesesEnRojo: meses.filter((m) => m.neto < 0).length,
+    peor: meses.reduce<MesProyectado | null>((p, m) => (p === null || m.neto < p.neto ? m : p), null),
+    aportes: meses.reduce((s, m) => s + m.aportes, 0),
+  };
+}

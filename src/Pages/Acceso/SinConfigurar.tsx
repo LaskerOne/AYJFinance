@@ -15,8 +15,9 @@ export function SinConfigurar() {
         <ol className={css.ayuda} style={{ marginTop: 22, paddingLeft: 18, lineHeight: 1.8 }}>
           <li>Crea un proyecto gratuito en supabase.com</li>
           <li>
-            Ejecuta <code>supabase/migrations/0001_esquema.sql</code> y luego{" "}
-            <code>0002_funciones.sql</code> en el SQL Editor
+            Ejecuta en el SQL Editor, en orden, todos los archivos de{" "}
+            <code>supabase/migrations/</code> salvo el <code>0014</code> (es de las alertas por
+            correo, opcional)
           </li>
           <li>
             Copia <code>.env.example</code> a <code>.env</code> y pega la URL y la clave anónima

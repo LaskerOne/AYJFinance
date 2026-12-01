@@ -10,7 +10,7 @@ import {
 } from "react";
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { supabase } from "@/services/supabase";
-import { obtenerOCrearHogar, integrantes as leerIntegrantes } from "@/services/hogar.service";
+import { actualizarHogar, obtenerOCrearHogar, integrantes as leerIntegrantes } from "@/services/hogar.service";
 import * as coleccion from "@/services/coleccion.service";
 import {
   aplicarCambioRemoto,
@@ -377,8 +377,9 @@ function HogarDelUsuario({ children }: { children: ReactNode }) {
     async (cambios: Partial<Hogar>) => {
       if (!hogar) return;
       setHogar({ ...hogar, ...cambios });
-      const { error: e } = await supabase.from("hogares").update(cambios).eq("id", hogar.id);
-      if (e) throw e;
+      // Por el servicio, como el resto de escrituras: el contexto no habla con
+      // Supabase directo.
+      await actualizarHogar(hogar.id, cambios);
     },
     [hogar],
   );

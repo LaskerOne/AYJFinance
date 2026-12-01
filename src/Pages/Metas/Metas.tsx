@@ -9,6 +9,7 @@ import { useHogar } from "@/contexts/HogarContext";
 import { useMoneda } from "@/hooks/useMoneda";
 import { useFinanzas } from "@/hooks/useFinanzas";
 import { dentroDe, enMeses, porcentaje } from "@/lib/formato";
+import { resumenDeMetas } from "@/lib/metas";
 import css from "./Metas.module.css";
 
 export function Metas() {
@@ -16,20 +17,12 @@ export function Metas() {
   const { $ } = useMoneda();
   const f = useFinanzas();
 
-  const acumuladoTotal = metas.reduce((s, m) => s + Number(m.acumulado), 0);
-  const objetivoTotal = metas.reduce((s, m) => s + Number(m.objetivo), 0);
-  const cumplidas = metas.filter(
-    (m) => Number(m.objetivo) > 0 && Number(m.acumulado) >= Number(m.objetivo),
-  ).length;
-
-  // Cómo crece el ahorro total al ritmo actual: desde hoy hasta alcanzar el
-  // objetivo (con un par de meses de aire), tope de 36 para que se lea.
-  const proyeccion = useMemo(() => {
-    const falta = Math.max(0, objetivoTotal - acumuladoTotal);
-    const horizonte =
-      f.aportes > 0 ? Math.min(36, Math.max(6, Math.ceil(falta / f.aportes) + 2)) : 12;
-    return Array.from({ length: horizonte + 1 }, (_, i) => acumuladoTotal + f.aportes * i);
-  }, [acumuladoTotal, objetivoTotal, f.aportes]);
+  const {
+    acumulado: acumuladoTotal,
+    objetivo: objetivoTotal,
+    cumplidas,
+    proyeccion,
+  } = useMemo(() => resumenDeMetas(metas, f.aportes), [metas, f.aportes]);
 
   return (
     <>
