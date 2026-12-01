@@ -1,4 +1,5 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { Cifra } from "@/components/ui/Cifra";
 import { AreaGlow } from "@/components/charts/AreaGlow";
 import { Estado, Etiqueta } from "@/components/ui/Etiqueta";
@@ -8,9 +9,11 @@ import { useHogar } from "@/contexts/HogarContext";
 import { useFinanzas } from "@/hooks/useFinanzas";
 import { useMoneda } from "@/hooks/useMoneda";
 import { useCategorias } from "@/hooks/useCategorias";
+import { useConceptos } from "@/hooks/useConceptos";
 import { BarraApilada, type Segmento } from "@/components/charts/BarraApilada";
 import { esGastoExtraordinario, gastoMensual, totalesPorClase } from "@/lib/calculos";
 import { categoriaSugerida } from "@/lib/categorizar";
+import { yaEsFrecuente } from "@/lib/conceptos";
 import { atribuidoAOtroMes, ingresoDeOtroMes, mesContable, mesSiguiente } from "@/lib/contable";
 import { EnlaceEditar } from "@/components/ui/EnlaceEditar";
 import { aNumero, fechaCorta, hoyISO, nombrePeriodo } from "@/lib/formato";
@@ -62,6 +65,8 @@ export function Movimientos() {
   const corte = hogar?.corte_ingresos ?? null;
   const { $ } = useMoneda();
   const { opciones: opcionesCategoria, etiqueta: etiquetaCategoria } = useCategorias();
+  const { conceptos, sugeridos, guardar: guardarConcepto } = useConceptos();
+  const campoMonto = useRef<HTMLInputElement>(null);
 
   const [mes, setMes] = useState(() => mesDe(hoyISO()));
   const [nuevo, setNuevo] = useState(() => ({
@@ -89,6 +94,46 @@ export function Movimientos() {
     const sug = categoriaSugerida(concepto, reglas);
     setSugerencia(sug ? (sug.razon === "etiqueta" ? `El oráculo la puso por «${sug.etiqueta}»` : "El oráculo la puso por una regla aprendida") : "");
     setNuevo((n) => ({ ...n, concepto, categoria: sug ? sug.categoria : n.categoria }));
+  };
+
+  // Un frecuente llena todo menos lo que cambia cada vez (fecha y, si no
+  // tiene monto de costumbre, el monto), y deja el cursor en el monto.
+  // Si el monto lo puso otro atajo, se borra: pasar de «Pasajes» a «Arepas»
+  // no puede dejar el precio del pasaje. El que escribieron a mano se queda.
+  const montoDeAtajo = useRef(false);
+  const usarConcepto = (c: (typeof conceptos)[number]) => {
+    const conservar = !montoDeAtajo.current;
+    montoDeAtajo.current = Boolean(c.monto);
+    setNuevo((n) => ({
+      ...n,
+      clase: "gasto",
+      concepto: c.nombre,
+      categoria: c.categoria,
+      pagado_por: c.pagado_entre_dos ? null : c.pagado_por,
+      pagado_entre_dos: c.pagado_entre_dos,
+      compartido: c.compartido,
+      monto: c.monto ? Number(c.monto) : conservar ? n.monto : 0,
+    }));
+    // La categoría la puso el atajo, no la mano: si después editan el
+    // concepto, el oráculo vuelve a proponerla como con cualquier texto.
+    setCategoriaManual(false);
+    setSugerencia("");
+    campoMonto.current?.focus();
+  };
+  const puedeGuardarFrecuente =
+    nuevo.clase === "gasto" && nuevo.concepto.trim() !== "" && !yaEsFrecuente(nuevo.concepto, conceptos);
+  const [frecuenteGuardado, setFrecuenteGuardado] = useState("");
+  const guardarComoFrecuente = async () => {
+    const ok = await guardarConcepto({
+      nombre: nuevo.concepto,
+      categoria: nuevo.categoria as (typeof conceptos)[number]["categoria"],
+      pagado_por: nuevo.pagado_por,
+      pagado_entre_dos: nuevo.pagado_entre_dos,
+      compartido: nuevo.compartido,
+      // El monto de hoy no se vuelve costumbre: se fija en Ajustes si aplica.
+      monto: null,
+    });
+    if (ok) setFrecuenteGuardado(nuevo.concepto.trim());
   };
 
   // Por mes contable: con el corte activo, el pago de fin de mes aparece en
@@ -203,6 +248,7 @@ export function Movimientos() {
     // También vuelve a cero la casilla del bote: que quede pegada de un
     // movimiento al siguiente es justo como se marcan cosas sin querer.
     setNuevo((n) => ({ ...n, concepto: "", monto: 0, compartido: false, extraordinario: false }));
+    montoDeAtajo.current = false;
     setCategoriaManual(false);
     setSugerencia("");
     setMes(mesDe(nuevo.fecha));
@@ -305,6 +351,35 @@ export function Movimientos() {
           </div>
         </header>
 
+        {conceptos.length > 0 ? (
+          <div className={css.frecuentes} role="group" aria-label="Gastos frecuentes">
+            {conceptos.slice(0, 12).map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className={css.frecuente}
+                data-activo={nuevo.concepto === c.nombre}
+                onClick={() => usarConcepto(c)}
+                title={`${etiquetaCategoria(c.categoria)}${c.monto ? ` · ${$(Number(c.monto))}` : ""}`}
+              >
+                {c.nombre}
+              </button>
+            ))}
+            <Link to="/ajustes#frecuentes" className={css.frecuentesAdministrar}>
+              {conceptos.length > 12 ? `Ver los ${conceptos.length}` : "Administrar"}
+            </Link>
+          </div>
+        ) : (
+          sugeridos.length > 0 && (
+            <p className={css.frecuentesPista}>
+              Anotan seguido {sugeridos.slice(0, 3).map((s) => `«${s.nombre}»`).join(", ")}
+              {sugeridos.length > 3 ? " y más" : ""}.{" "}
+              <Link to="/ajustes#frecuentes">Guárdenlos como frecuentes</Link> y se anotan con un
+              toque.
+            </p>
+          )
+        )}
+
         <form className={css.formulario} onSubmit={(e) => void agregar(e)}>
           <label className={css.campo}>
             <span className="eyebrow">Fecha</span>
@@ -377,11 +452,15 @@ export function Movimientos() {
           <label className={css.campo}>
             <span className="eyebrow">Monto</span>
             <input
+              ref={campoMonto}
               className="campo n"
               inputMode="decimal"
               value={nuevo.monto === 0 ? "" : String(nuevo.monto)}
               placeholder="0"
-              onChange={(e) => setNuevo({ ...nuevo, monto: aNumero(e.target.value) })}
+              onChange={(e) => {
+                montoDeAtajo.current = false;
+                setNuevo({ ...nuevo, monto: aNumero(e.target.value) });
+              }}
             />
           </label>
 
@@ -428,6 +507,17 @@ export function Movimientos() {
             Anotar
           </button>
         </form>
+
+        {puedeGuardarFrecuente ? (
+          <button type="button" className={css.guardarFrecuente} onClick={() => void guardarComoFrecuente()}>
+            + Guardar «{nuevo.concepto.trim()}» como frecuente
+          </button>
+        ) : (
+          frecuenteGuardado &&
+          yaEsFrecuente(frecuenteGuardado, conceptos) && (
+            <p className={css.frecuentesPista}>«{frecuenteGuardado}» ya está entre los frecuentes.</p>
+          )
+        )}
 
         {/* Se mira un mes y se anota en otro: el movimiento se guarda bien
             pero desaparece de la vista, y parece que no se hubiera guardado. */}

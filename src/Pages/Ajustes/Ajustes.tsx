@@ -17,6 +17,7 @@ import { useCategorias } from "@/hooks/useCategorias";
 import { useAcento } from "@/hooks/useAcento";
 import { COLOR_CATEGORIA } from "@/models/dominio";
 import type { Invitacion } from "@/models/dominio";
+import { GastosFrecuentes } from "./components/GastosFrecuentes";
 import css from "./Ajustes.module.css";
 
 export function Ajustes() {
@@ -334,6 +335,8 @@ export function Ajustes() {
           </div>
         )}
       </section>
+
+      <GastosFrecuentes />
 
       <section className="panel">
         <header>

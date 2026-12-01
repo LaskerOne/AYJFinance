@@ -7,7 +7,7 @@
  * archivos `*.test.ts`, así que nunca llega al bundle.
  */
 import type {
-  Activo, Decision, Deuda, GastoPresupuesto, Hogar, Ingreso, Meta, Movimiento, ReglaCategoria,
+  Activo, Concepto, Decision, Deuda, GastoPresupuesto, Hogar, Ingreso, Meta, Movimiento, ReglaCategoria,
 } from "@/models/dominio";
 
 const HOGAR = "hogar-prueba";
@@ -93,6 +93,22 @@ export function movimiento(p: Partial<Movimiento> = {}): Movimiento {
     origen: "manual",
     huella: null,
     nota: "",
+    creado_en: CREADO,
+    ...p,
+  };
+}
+
+export function concepto(p: Partial<Concepto> = {}): Concepto {
+  return {
+    id: "con",
+    hogar_id: HOGAR,
+    nombre: "Concepto",
+    categoria: "Otros",
+    pagado_por: null,
+    pagado_entre_dos: false,
+    compartido: false,
+    monto: null,
+    orden: 0,
     creado_en: CREADO,
     ...p,
   };

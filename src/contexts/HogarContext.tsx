@@ -23,6 +23,7 @@ import { useSesion } from "./SesionContext";
 import type {
   Activo,
   CierreMensual,
+  Concepto,
   Decision,
   Deuda,
   GastoPresupuesto,
@@ -50,6 +51,7 @@ const TABLAS: NombreTabla[] = [
   "activos",
   "decisiones",
   "pendientes_mes",
+  "conceptos",
 ];
 
 const ORDEN: Record<NombreTabla, { columna: string; ascendente?: boolean }> = {
@@ -63,6 +65,7 @@ const ORDEN: Record<NombreTabla, { columna: string; ascendente?: boolean }> = {
   activos: { columna: "orden" },
   decisiones: { columna: "orden" },
   pendientes_mes: { columna: "creado_en" },
+  conceptos: { columna: "orden" },
 };
 
 const VACIO: Filas = {
@@ -76,6 +79,7 @@ const VACIO: Filas = {
   activos: [],
   decisiones: [],
   pendientes_mes: [],
+  conceptos: [],
 };
 
 interface ValorHogar {
@@ -100,6 +104,8 @@ interface ValorHogar {
   decisiones: Decision[];
   /** Pagos extra del mes, pendientes de registrar. */
   pendientes_mes: PendienteMes[];
+  /** Gastos de siempre, para anotarlos con un toque. */
+  conceptos: Concepto[];
 
   cargando: boolean;
   error: string;
@@ -416,6 +422,7 @@ export function HogarProvider({ children }: { children: ReactNode }) {
       activos: filas.activos,
       decisiones: filas.decisiones,
       pendientes_mes: filas.pendientes_mes,
+      conceptos: filas.conceptos,
       cargando,
       error,
       errorEscritura,
