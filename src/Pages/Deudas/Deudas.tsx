@@ -16,7 +16,10 @@ import { CuantoAbonar } from "./components/CuantoAbonar";
 import css from "./Deudas.module.css";
 
 export function Deudas() {
-  const { deudas, hogar, cambiarHogar, crear, editar, borrar, nombreDe, ladoDe } = useHogar();
+  const { deudas, hogar, cambiarHogar, crear, editar, borrar, nombreDe, ladoDe, idA, idB } = useHogar();
+  // Los préstamos entre ustedes se leían en el bote de Movimientos; ahora
+  // viven aquí, junto a la casilla que los marca.
+  const prestamos = deudas.filter((d) => d.con_pareja && Number(d.saldo) > 0 && d.usuario_id);
   const { $ } = useMoneda();
   const f = useFinanzas();
 
@@ -491,6 +494,20 @@ export function Deudas() {
             </tfoot>
           </table>
         </div>
+
+        {prestamos.length > 0 && idB && (
+          <div className={css.prestamos}>
+            <span className="eyebrow">Préstamos entre ustedes</span>
+            {prestamos.map((d) => (
+              <p key={d.id}>
+                {nombreDe(d.usuario_id)} le debe <b className="num">{$(Number(d.saldo))}</b> a{" "}
+                {nombreDe(d.usuario_id === idA ? idB : idA)}
+                {d.nombre ? ` · ${d.nombre}` : ""}
+                {Number(d.cuota) > 0 ? ` · paga ${$(Number(d.cuota))} al mes` : ""}
+              </p>
+            ))}
+          </div>
+        )}
 
         <button
           className="agregar"

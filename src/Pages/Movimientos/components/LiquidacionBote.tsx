@@ -14,7 +14,7 @@ import css from "../Movimientos.module.css";
  * a quién y deja registrar la transferencia que lo salda.
  */
 export function LiquidacionBote({ mes, delMes }: { mes: string; delMes: Movimiento[] }) {
-  const { hogar, idA, idB, nombreDe, crear, deudas } = useHogar();
+  const { hogar, idA, idB, nombreDe, crear } = useHogar();
   const f = useFinanzas();
   const { $ } = useMoneda();
   const [guardando, setGuardando] = useState(false);
@@ -26,7 +26,6 @@ export function LiquidacionBote({ mes, delMes }: { mes: string; delMes: Movimien
   );
 
   const transferencias = delMes.filter((m) => m.clase === "transferencia");
-  const prestamos = deudas.filter((d) => d.con_pareja && Number(d.saldo) > 0 && d.usuario_id);
 
   const nombreA = nombreDe(idA);
   const nombreB = nombreDe(idB);
@@ -36,7 +35,7 @@ export function LiquidacionBote({ mes, delMes }: { mes: string; delMes: Movimien
   const saldado = monto < 1;
 
   if (!idB) return null;
-  if (l.totalCompartido === 0 && transferencias.length === 0 && prestamos.length === 0) {
+  if (l.totalCompartido === 0 && transferencias.length === 0) {
     return (
       <Plegable resumen={<span className="nota">Sin gastos del bote</span>}>
         <p className="vacio">
@@ -167,19 +166,6 @@ export function LiquidacionBote({ mes, delMes }: { mes: string; delMes: Movimien
         </div>
       )}
 
-      {prestamos.length > 0 && (
-        <div className={css.liqPrestamos}>
-          <span className="eyebrow">Préstamos entre ustedes</span>
-          {prestamos.map((d) => (
-            <p key={d.id}>
-              {nombreDe(d.usuario_id)} le debe <b className="num">{$(Number(d.saldo))}</b> a{" "}
-              {nombreDe(d.usuario_id === idA ? idB : idA)}
-              {d.nombre ? ` · ${d.nombre}` : ""}
-              {Number(d.cuota) > 0 ? ` · paga ${$(Number(d.cuota))} al mes` : ""}
-            </p>
-          ))}
-        </div>
-      )}
     </Plegable>
   );
 }

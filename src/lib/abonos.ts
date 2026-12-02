@@ -127,3 +127,19 @@ export function recomendarAbono(e: {
 
   return { recomendado, maximo, fraccion, razon, base, escenarios, mitad };
 }
+
+/**
+ * Un abono cualquiera contra el plan solo con las cuotas: el mismo cálculo
+ * que los escenarios de la recomendación, para el monto que elijan con el
+ * deslizador. null si con las cuotas actuales alguna deuda no baja.
+ */
+export function escenarioDeAbono(
+  deudas: Deuda[],
+  estrategia: EstrategiaDeuda,
+  abono: number,
+): EscenarioAbono | null {
+  const vivas = deudas.filter((d) => Number(d.saldo) > 0.5);
+  if (vivas.length === 0) return null;
+  const base = simularDeudas(vivas, 0, estrategia, true);
+  return escenario("Otro monto", vivas, estrategia, Math.max(0, abono), base);
+}

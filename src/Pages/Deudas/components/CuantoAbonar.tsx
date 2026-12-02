@@ -1,11 +1,12 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Estado } from "@/components/ui/Etiqueta";
 import { useHogar } from "@/contexts/HogarContext";
 import { useAbono } from "@/hooks/useAbono";
 import { useMoneda } from "@/hooks/useMoneda";
 import { mesSiguiente } from "@/lib/contable";
+import { escenarioDeAbono } from "@/lib/abonos";
 import { simularDeudas } from "@/lib/deudas";
-import { enMeses, hoyISO, nombrePeriodo } from "@/lib/formato";
+import { aNumero, enMeses, hoyISO, nombrePeriodo } from "@/lib/formato";
 import css from "../Deudas.module.css";
 
 const MESES_PLAN = 6;
@@ -39,6 +40,12 @@ export function CuantoAbonar({ abono, onUsar }: { abono: number; onUsar: (monto:
       };
     });
   }, [deudas, abono, estrategia]);
+
+  // El deslizador para ensayar cualquier monto: antes vivía aparte en el
+  // Oráculo con su propio cálculo; ahora es una tarjeta más de esta sección.
+  const [ensayo, setEnsayo] = useState(0);
+  const tope = Math.max(100_000, Math.ceil(Math.max(r?.maximo ?? 0, abono) / 10_000) * 10_000);
+  const otro = useMemo(() => escenarioDeAbono(deudas, estrategia, ensayo), [deudas, estrategia, ensayo]);
 
   if (!r) return null;
 
@@ -93,6 +100,41 @@ export function CuantoAbonar({ abono, onUsar }: { abono: number; onUsar: (monto:
               </button>
             </div>
           ))}
+          <div className={css.escenario} data-ensayo="true">
+            <span className="eyebrow">Otro monto</span>
+            <b className={css.escenarioMonto}>{$(ensayo)}</b>
+            <input
+              type="range"
+              aria-label="Abono a capital para ensayar"
+              min={0}
+              max={tope}
+              step={10_000}
+              value={ensayo}
+              className={css.ensayo}
+              style={{ ["--lleno" as string]: `${(ensayo / tope) * 100}%` }}
+              onChange={(e) => setEnsayo(aNumero(e.target.value))}
+            />
+            {otro && ensayo > 0 ? (
+              <>
+                <span>Libres en {enMeses(otro.meses)}</span>
+                <span className={css.escenarioDetalle}>
+                  {enMeses(otro.mesesGanados)} antes · {$(otro.interesAhorrado)} menos de intereses
+                </span>
+                {ensayo > r.maximo && (
+                  <span className={css.escenarioDetalle}>Es más de lo libre: habría que recortar algo.</span>
+                )}
+              </>
+            ) : (
+              <span className={css.escenarioDetalle}>Muevan la barra para ensayar un monto.</span>
+            )}
+            <button
+              className={ensayo === abono ? "pill" : "pill ghost"}
+              onClick={() => onUsar(ensayo)}
+              disabled={ensayo === abono}
+            >
+              {ensayo === abono ? "Es el abono actual" : "Usar este abono"}
+            </button>
+          </div>
         </div>
       )}
 

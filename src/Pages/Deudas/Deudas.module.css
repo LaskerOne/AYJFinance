@@ -215,3 +215,28 @@
   margin: 20px 0 8px;
   font-size: 14.5px;
 }
+
+/* Quién le debe a quién entre la pareja, debajo de la tabla. */
+.prestamos {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line-2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.prestamos p {
+  margin: 0;
+}
+
+/* La tarjeta para ensayar cualquier monto: borde punteado, porque no es una
+   propuesta del oráculo sino un ensayo de ustedes. */
+.escenario[data-ensayo="true"] {
+  border-style: dashed;
+}
+.ensayo {
+  width: 100%;
+  accent-color: var(--a);
+}

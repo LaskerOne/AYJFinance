@@ -1,40 +1,14 @@
-import { useMemo, useState } from "react";
-import { FilaKpi } from "@/components/ui/Kpi";
-import { LineaTiempo, type Serie } from "@/components/charts/LineaTiempo";
 import { useHogar } from "@/contexts/HogarContext";
-import { useFinanzas } from "@/hooks/useFinanzas";
-import { useMoneda } from "@/hooks/useMoneda";
-import { enMeses, porcentaje, aNumero } from "@/lib/formato";
-import { simularDeudas } from "@/lib/deudas";
+import { Link } from "react-router-dom";
+import { porcentaje } from "@/lib/formato";
 import { rentabilidadObjetivo } from "@/lib/sugerencias";
 import { Oraculo } from "./components/Oraculo";
 import css from "./Sugerencias.module.css";
 
 export function Sugerencias() {
-  const { deudas, hogar } = useHogar();
-  const { $ } = useMoneda();
-  const f = useFinanzas();
-  const estrategia = hogar?.estrategia_deuda ?? "avalancha";
-
-  const [ensayo, setEnsayo] = useState<number>(0);
-
+  const { deudas } = useHogar();
   const objetivo = rentabilidadObjetivo(deudas);
   const hayDeuda = deudas.some((d) => Number(d.saldo) > 0);
-
-  const { actual, conEnsayo } = useMemo(
-    () => ({
-      actual: simularDeudas(deudas, Number(hogar?.abono_extra ?? 0), estrategia, true),
-      conEnsayo: simularDeudas(deudas, Number(hogar?.abono_extra ?? 0) + ensayo, estrategia, true),
-    }),
-    [deudas, hogar?.abono_extra, estrategia, ensayo],
-  );
-
-  const series: Serie[] = [
-    { nombre: "Plan actual", puntos: actual.serie, color: "--ink-3", punteada: true },
-    { nombre: "Con el abono de ensayo", puntos: conEnsayo.serie, color: "--a" },
-  ];
-
-  const topeEnsayo = Math.max(100_000, Math.round(Math.max(f.libre, f.ingreso * 0.2) / 10_000) * 10_000);
 
   return (
     <>
@@ -79,84 +53,14 @@ export function Sugerencias() {
             <div>
               <h2>Ensayar un abono</h2>
               <p className="nota">
-                Mueva la barra para ver qué pasaría si destinaran más dinero a las deudas. No
-                cambia nada de su presupuesto: es solo una simulación.
+                El ensayo de abonos ahora vive en Deudas, en «¿Cuánto abonar a capital?», junto a
+                la propuesta del oráculo: ahí se mueve la barra y, si convence, se usa con un clic.
               </p>
             </div>
           </header>
-
-          <div className={css.deslizador}>
-            <label htmlFor="ensayo">
-              Abono adicional al mes
-              <input
-                id="ensayo"
-                type="range"
-                min={0}
-                max={topeEnsayo}
-                step={Math.max(10_000, Math.round(topeEnsayo / 100 / 10_000) * 10_000)}
-                value={ensayo}
-                style={{ ["--lleno" as string]: `${topeEnsayo > 0 ? (ensayo / topeEnsayo) * 100 : 0}%` }}
-                onChange={(e) => setEnsayo(aNumero(e.target.value))}
-              />
-            </label>
-            <span className={css.valorEnsayo}>{$(ensayo)}</span>
-          </div>
-
-          <FilaKpi
-            columnas={3}
-            datos={[
-              {
-                etiqueta: "Salida de deudas",
-                valor: conEnsayo.estancado ? "Nunca" : enMeses(conEnsayo.meses),
-                detalle: actual.estancado
-                  ? "El plan actual no baja el saldo"
-                  : `Hoy: ${enMeses(actual.meses)}`,
-                tono: "positivo",
-                destacado: true,
-              },
-              {
-                etiqueta: "Meses que se ganan",
-                valor:
-                  actual.estancado || conEnsayo.estancado
-                    ? "—"
-                    : enMeses(Math.max(0, actual.meses - conEnsayo.meses)),
-                detalle: ensayo === 0 ? "Mueva la barra para comparar" : "Frente al plan de hoy",
-              },
-              {
-                etiqueta: "Intereses que se evitan",
-                valor:
-                  actual.estancado || conEnsayo.estancado
-                    ? "—"
-                    : $(Math.max(0, actual.intereses - conEnsayo.intereses)),
-                detalle: "En todo el recorrido",
-                tono: "positivo",
-              },
-            ]}
-          />
-
-          <div className={css.grafico}>
-            <LineaTiempo
-              series={series}
-              etiqueta="Saldo de deuda con y sin el abono de ensayo"
-              alto={190}
-            />
-          </div>
-
-          <div className={css.leyenda}>
-            <span>
-              <span className={css.trazoPunteado} /> Plan actual
-            </span>
-            <span>
-              <span className={css.trazoSolido} /> Con el abono de ensayo
-            </span>
-          </div>
-
-          {ensayo > 0 && ensayo > f.libre && (
-            <p className={css.aviso}>
-              Ojo: {$(ensayo)} es más de lo que les queda libre al mes ({$(Math.max(0, f.libre))}).
-              Para sostenerlo tendrían que recortar gastos o bajar el aporte a alguna meta.
-            </p>
-          )}
+          <Link to="/deudas" className="pill">
+            Ir a ensayar en Deudas →
+          </Link>
         </section>
       )}
     </>

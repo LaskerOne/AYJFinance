@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abonoParaTerminarEn, recomendarAbono } from "@/lib/abonos";
+import { abonoParaTerminarEn, escenarioDeAbono, recomendarAbono } from "@/lib/abonos";
 import { simularDeudas } from "@/lib/deudas";
 import type { Deuda, EstrategiaDeuda } from "@/models/dominio";
 import { deuda } from "@/pruebas/fabricas";
@@ -236,5 +236,37 @@ describe("recomendarAbono", () => {
     recomendarAbono(base);
     abonoParaTerminarEn(DEUDAS, "bola", 10);
     expect(DEUDAS).toEqual(copia);
+  });
+});
+
+describe("escenarioDeAbono", () => {
+  const deudas = [
+    deuda({ id: "a", saldo: 18_000_000, tasa_ea: 24, cuota: 583_000 }),
+    deuda({ id: "b", saldo: 2_500_000, tasa_ea: 30, cuota: 150_000 }),
+  ];
+
+  it("sin abono no gana meses ni ahorra intereses", () => {
+    const e = escenarioDeAbono(deudas, "avalancha", 0);
+    expect(e?.mesesGanados).toBe(0);
+    expect(e?.interesAhorrado).toBe(0);
+  });
+
+  it("abonar más nunca alarga el plazo ni sube los intereses", () => {
+    const poco = escenarioDeAbono(deudas, "avalancha", 200_000);
+    const mucho = escenarioDeAbono(deudas, "avalancha", 800_000);
+    expect(mucho!.meses).toBeLessThanOrEqual(poco!.meses);
+    expect(mucho!.intereses).toBeLessThanOrEqual(poco!.intereses);
+  });
+
+  it("coincide con el escenario de la recomendación para el mismo monto", () => {
+    const r = recomendarAbono({ deudas, estrategia: "avalancha", libre: 960_000, mesesColchon: 6 })!;
+    const rec = r.escenarios.find((x) => x.abono === r.recomendado)!;
+    const mio = escenarioDeAbono(deudas, "avalancha", r.recomendado)!;
+    expect(mio.meses).toBe(rec.meses);
+    expect(mio.interesAhorrado).toBeCloseTo(rec.interesAhorrado);
+  });
+
+  it("sin deudas vivas no hay escenario", () => {
+    expect(escenarioDeAbono([deuda({ saldo: 0, cuota: 100 })], "avalancha", 100_000)).toBeNull();
   });
 });
