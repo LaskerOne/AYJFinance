@@ -622,6 +622,30 @@ table.datos tbody tr:nth-child(n + 10) { animation-delay: 300ms; }
    de ella; --foco es lo mismo para el elemento puntual bajo el mouse. Están
    registradas como número para que la transición las anime y los colores se
    intensifiquen poco a poco en vez de encenderse de golpe. */
+/* Solo las barras que piden brillo en reposo (presupuesto contra ejecutado):
+   el brillo propio (--brillo) y el del mouse (--neon) no se suman, manda el
+   mayor, para que una barra al límite no se apague al pasar encima. El resto
+   de barras de la app queda como siempre. */
+.barra[data-brillo] .fill {
+  --luz: max(var(--neon), var(--brillo, 0));
+  filter: drop-shadow(0 0 calc(var(--luz) * 10px) color-mix(in srgb, currentColor calc(var(--luz) * 85%), transparent))
+    saturate(calc(1 + var(--luz) * 0.35));
+}
+/* Lo que ya pasó del límite late: llama la atención sin gritar. */
+.barra[data-pulso] .fill {
+  animation: latido 2.4s ease-in-out infinite;
+}
+@keyframes latido {
+  50% {
+    filter: drop-shadow(0 0 14px color-mix(in srgb, currentColor 90%, transparent)) saturate(1.4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .barra[data-pulso] .fill {
+    animation: none;
+  }
+}
+
 @property --neon {
   syntax: "<number>";
   inherits: true;

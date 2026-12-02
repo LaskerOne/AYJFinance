@@ -16,6 +16,16 @@ export interface LineaComparativa {
  * La marca al 100 % es el presupuesto; la barra que la pasa está en rojo,
  * porque ahí es donde de verdad hay que mirar.
  */
+/**
+ * Cuánto brilla la barra según lo cerca que va del presupuesto: apagada
+ * hasta la mitad, y desde ahí se enciende cada vez más rápido hasta el
+ * máximo al llegar al límite. Es una escala visual, no un cálculo financiero.
+ */
+function brilloPorCercania(avance: number): number {
+  const t = Math.max(0, Math.min(1, (avance - 0.5) / 0.5));
+  return t * t;
+}
+
 export function ComparativaPresupuesto({ lineas }: { lineas: LineaComparativa[] }) {
   const { $ } = useMoneda();
   const { etiqueta } = useCategorias();
@@ -47,6 +57,8 @@ export function ComparativaPresupuesto({ lineas }: { lineas: LineaComparativa[] 
               marca={l.presupuesto > 0 ? 1 : undefined}
               tituloMarca="Presupuesto"
               alto={10}
+              brillo={brilloPorCercania(avance)}
+              pulso={excedido}
               etiqueta={`${etiqueta(l.categoria)}: ${$(l.ejecutado)} de ${$(l.presupuesto)}`}
             />
 

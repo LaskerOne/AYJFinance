@@ -49,16 +49,35 @@ export function poderAdquisitivo(monto: number, inflacionPct: number, anios: num
 // el suyo a mano y uno de ellos, en hábitos, se llamaba "corriente" aunque era
 // el otro.
 
-type MovimientoClasificable = Pick<Movimiento, "clase" | "extraordinario" | "gasto_id" | "pendiente_id">;
+/** Lo que ata un movimiento a una deuda o a una meta (0023 y 0024). */
+type Vinculos = Partial<Pick<Movimiento, "deuda_id" | "meta_id">>;
+
+type MovimientoClasificable = Pick<Movimiento, "clase" | "extraordinario" | "gasto_id" | "pendiente_id"> & Vinculos;
+
+/** Sale de la cuenta pero no es gasto del presupuesto: la cuota de una deuda
+ *  o el aporte a una meta. Va aparte en el balance y en el cierre. */
+function esPagoAtado(m: Vinculos): boolean {
+  return Boolean(m.deuda_id) || Boolean(m.meta_id);
+}
 
 /** Gasto del día a día: el que se compara con el presupuesto. */
-export function esGastoCorriente(m: Pick<Movimiento, "clase" | "extraordinario">): boolean {
-  return m.clase === "gasto" && !m.extraordinario;
+export function esGastoCorriente(m: Pick<Movimiento, "clase" | "extraordinario"> & Vinculos): boolean {
+  return m.clase === "gasto" && !m.extraordinario && !esPagoAtado(m);
+}
+
+/** Pago de la cuota de una deuda, registrado desde Pagos del mes. */
+export function esPagoDeCuota(m: Pick<Movimiento, "clase"> & Vinculos): boolean {
+  return m.clase === "gasto" && Boolean(m.deuda_id);
+}
+
+/** Aporte a una meta, registrado desde Pagos del mes: es ahorro. */
+export function esAporteAMeta(m: Pick<Movimiento, "clase"> & Vinculos): boolean {
+  return m.clase === "gasto" && Boolean(m.meta_id) && !m.deuda_id;
 }
 
 /** Gasto puntual que se aparta para no deformar la comparación con el presupuesto. */
-export function esGastoExtraordinario(m: Pick<Movimiento, "clase" | "extraordinario">): boolean {
-  return m.clase === "gasto" && Boolean(m.extraordinario);
+export function esGastoExtraordinario(m: Pick<Movimiento, "clase" | "extraordinario"> & Vinculos): boolean {
+  return m.clase === "gasto" && Boolean(m.extraordinario) && !esPagoAtado(m);
 }
 
 /**
@@ -75,26 +94,41 @@ export interface TotalesPorClase {
   /** Todo lo que salió, corriente y extraordinario. */
   gastos: number;
   extraordinarios: number;
-  /** gastos − extraordinarios: lo que se compara con el presupuesto. */
+  /** Cuotas de deudas pagadas (movimientos con deuda_id). */
+  cuotas: number;
+  /** Aportes a metas (movimientos con meta_id): ahorro, no gasto. */
+  aportes: number;
+  /** gastos − extraordinarios − cuotas − aportes: lo que se compara con el presupuesto. */
   corrientes: number;
 }
 
 /** Cuánto entró y cuánto salió en un grupo de movimientos (un mes, una semana). */
 export function totalesPorClase(
-  movimientos: Array<Pick<Movimiento, "clase" | "extraordinario" | "monto">>,
+  movimientos: Array<Pick<Movimiento, "clase" | "extraordinario" | "monto"> & Vinculos>,
 ): TotalesPorClase {
   let ingresos = 0;
   let gastos = 0;
   let extraordinarios = 0;
+  let cuotas = 0;
+  let aportes = 0;
   for (const m of movimientos) {
     const monto = Number(m.monto);
     if (m.clase === "ingreso") ingresos += monto;
     else if (m.clase === "gasto") {
       gastos += monto;
-      if (m.extraordinario) extraordinarios += monto;
+      if (m.deuda_id) cuotas += monto;
+      else if (m.meta_id) aportes += monto;
+      else if (m.extraordinario) extraordinarios += monto;
     }
   }
-  return { ingresos, gastos, extraordinarios, corrientes: gastos - extraordinarios };
+  return {
+    ingresos,
+    gastos,
+    extraordinarios,
+    cuotas,
+    aportes,
+    corrientes: gastos - extraordinarios - cuotas - aportes,
+  };
 }
 
 export interface EntradaCalculo {
@@ -333,4 +367,23 @@ export function calcularFinanzas(e: EntradaCalculo): Finanzas {
     fondoAporte: suma(emergencia, (m) => Number(m.aporte)),
     mesesColchon: costoVida > 0 ? fondo / costoVida : 0,
   };
+}
+
+export interface IngresoContraPlan {
+  real: number;
+  plan: number;
+  /** real − plan: negativo = entró menos de lo presupuestado. */
+  diferencia: number;
+  /** El mes todavía no termina: lo que falta puede llegar (la quincena del
+   *  15 o la de fin de mes), así que la diferencia aún no es definitiva. */
+  enCurso: boolean;
+}
+
+/**
+ * El ingreso real de un mes contra el presupuestado. Con el corte activo, el
+ * mes contable ya trae sus dos quincenas (la de fin del mes anterior y la del
+ * 15), así que se compara con el ingreso mensual del plan sin ajustes.
+ */
+export function ingresoContraPlan(real: number, plan: number, mes: string, hoy: string): IngresoContraPlan {
+  return { real, plan, diferencia: real - plan, enCurso: mes >= hoy.slice(0, 7) };
 }

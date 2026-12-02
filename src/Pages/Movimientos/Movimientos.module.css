@@ -381,16 +381,6 @@
   gap: 12px;
   flex-wrap: wrap;
 }
-.liqPrestamos {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--line-2);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--ink-2);
-}
 
 /* --- pagos fijos del mes ------------------------------------------------ */
 .fijos {
@@ -543,6 +533,121 @@
   color: var(--crit-ink);
 }
 
+/* --- desglose del balance ------------------------------------------------- */
+.desglose {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  column-gap: 16px;
+  row-gap: 2px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.desglose dd {
+  margin: 0;
+  text-align: right;
+  color: var(--ink);
+}
+.desglosePistas {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-3);
+  max-width: 46ch;
+}
+
+/* La fecha editable se ve como texto hasta que se toca, igual que el concepto. */
+table td input.fechaFila {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  width: 8.5em;
+}
+
+/* --- gastos frecuentes ---------------------------------------------------- */
+.frecuentes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.frecuente {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 5px 11px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color var(--t-1), background var(--t-1);
+}
+.frecuente:hover {
+  border-color: color-mix(in srgb, var(--a) 45%, var(--line));
+}
+.frecuente[data-activo="true"] {
+  border-color: color-mix(in srgb, var(--a) 60%, var(--line));
+  background: var(--a-soft);
+  color: var(--a-ink);
+  font-weight: 600;
+}
+.frecuentesAdministrar {
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-left: 4px;
+}
+.frecuentesPista {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  margin: 0 0 12px;
+}
+.guardarFrecuente {
+  font: inherit;
+  font-size: 12.5px;
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--a-ink);
+  cursor: pointer;
+}
+.guardarFrecuente:hover {
+  text-decoration: underline;
+}
+
+/* --- secciones plegables (como la regla 50/30/20 del resumen) ------------- */
+.plegableCabeza {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.plegableCabeza::-webkit-details-marker {
+  display: none;
+}
+.plegableCabeza h2 {
+  margin: 0;
+}
+.plegableFlecha {
+  display: inline-block;
+  color: var(--a-ink);
+  font-size: 12px;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.plegable[open] .plegableFlecha {
+  transform: rotate(90deg);
+}
+.plegableResumen {
+  margin-left: auto;
+}
+.plegableCuerpo {
+  margin-top: 14px;
+}
+
 /* --- plan de quincenas ----------------------------------------------------- */
 .quincenas {
   display: grid;
@@ -669,121 +774,10 @@
   cursor: pointer;
 }
 
-/* --- desglose del balance ------------------------------------------------- */
-.desglose {
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: start;
-  column-gap: 16px;
-  row-gap: 2px;
-  margin: 0;
-  font-size: 13px;
-  color: var(--ink-2);
-}
-.desglose dd {
-  margin: 0;
-  text-align: right;
-  color: var(--ink);
-}
-.desglosePistas {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+
+/* Una línea subordinada del desglose (las cuotas dentro de lo que salió). */
+.desglose .desgloseSub {
   font-size: 12px;
   color: var(--ink-3);
-  max-width: 46ch;
-}
-
-/* La fecha editable se ve como texto hasta que se toca, igual que el concepto. */
-table td input.fechaFila {
-  font-size: 12.5px;
-  color: var(--ink-2);
-  width: 8.5em;
-}
-
-/* --- pagos del mes dentro de las quincenas --------------------------------- */
-/* La tarjeta mide media pantalla: la fila de un pago se apila como en el
-   celular en vez de pelear por las cinco columnas del ancho completo. */
-.quincena .fijo {
-  grid-template-columns: 22px 1fr 1fr;
-}
-.quincena .fijoConcepto,
-.quincena .fijoFecha {
-  grid-column: 2 / -1;
-}
-.quincena .fijo[data-registrado="true"] {
-  grid-template-columns: 22px 1fr;
-}
-.quincena .fijoHecho {
-  grid-column: 2;
-  text-align: left;
-}
-
-/* Una línea informativa del plan (cuota de deuda, día a día): no se registra
-   aquí, así que no lleva casilla ni campos. */
-.fijoLinea {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px 8px 16px;
-  border: 1px dashed var(--line);
-  border-radius: var(--r-md);
-  color: var(--ink-2);
-  font-size: 13px;
-}
-.fijoLinea > span:first-child {
-  flex: 1;
-  min-width: 0;
-}
-
-/* --- gastos frecuentes ---------------------------------------------------- */
-.frecuentes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  margin-bottom: 14px;
-}
-.frecuente {
-  font: inherit;
-  font-size: 12.5px;
-  padding: 5px 11px;
-  border-radius: var(--r-full);
-  border: 1px solid var(--line);
-  background: var(--surface-2);
-  color: var(--ink);
-  cursor: pointer;
-  transition: border-color var(--t-1), background var(--t-1);
-}
-.frecuente:hover {
-  border-color: color-mix(in srgb, var(--a) 45%, var(--line));
-}
-.frecuente[data-activo="true"] {
-  border-color: color-mix(in srgb, var(--a) 60%, var(--line));
-  background: var(--a-soft);
-  color: var(--a-ink);
-  font-weight: 600;
-}
-.frecuentesAdministrar {
-  font-size: 12px;
-  color: var(--ink-3);
-  margin-left: 4px;
-}
-.frecuentesPista {
-  font-size: 12.5px;
-  color: var(--ink-2);
-  margin: 0 0 12px;
-}
-.guardarFrecuente {
-  font: inherit;
-  font-size: 12.5px;
-  margin-top: 10px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--a-ink);
-  cursor: pointer;
-}
-.guardarFrecuente:hover {
-  text-decoration: underline;
+  padding-left: 10px;
 }

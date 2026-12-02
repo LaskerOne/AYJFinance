@@ -86,7 +86,7 @@ export function planQuincenas(e: EntradaQuincenas): [Quincena, Quincena] {
       nombre: `Cuota · ${d.nombre || "deuda"}`,
       monto: Number(d.cuota) + extras,
       dia: d.dia_pago ?? null,
-      registrado: false,
+      registrado: e.movimientos.some((m) => m.deuda_id === d.id && m.fecha.startsWith(e.periodo)),
       origen: { tipo: "deuda", id: d.id },
     });
   }

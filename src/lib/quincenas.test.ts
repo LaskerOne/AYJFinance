@@ -71,3 +71,15 @@ describe("planQuincenas", () => {
     expect(q1.libre).toBe(2_000_000 - 450_000 - 620_000 * (14 / 31));
   });
 });
+
+describe("planQuincenas con cuotas registradas", () => {
+  it("la cuota registrada en el mes sale con ✓ (registrado)", () => {
+    const [q1] = planQuincenas(
+      entrada({
+        deudas: [deuda({ id: "nu", nombre: "Nu", saldo: 1_000_000, cuota: 300_000, dia_pago: 4 })],
+        movimientos: [movimiento({ fecha: "2026-12-04", deuda_id: "nu", monto: 300_000 })],
+      }),
+    );
+    expect(q1.pagos[0].registrado).toBe(true);
+  });
+});

@@ -515,3 +515,30 @@
   transform-origin: top;
 }
 
+
+/* --- columnas con neón ---------------------------------------------------- */
+.columnaCuerpo {
+  transition: filter var(--t-1), opacity var(--t-1), transform var(--t-2);
+  animation: crecerColumna 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+.columnaNeon {
+  cursor: default;
+  transition: opacity var(--t-1);
+}
+.columnaNeon[data-activo="true"] .columnaCuerpo {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 85%, transparent))
+    drop-shadow(0 0 18px color-mix(in srgb, currentColor 50%, transparent)) saturate(1.3);
+  transform: scaleY(1.03);
+}
+.columnaNeon[data-apagado="true"] {
+  opacity: 0.45;
+}
+.columnaCifra {
+  transition: opacity var(--t-1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .columnaCuerpo {
+    animation: none;
+  }
+}

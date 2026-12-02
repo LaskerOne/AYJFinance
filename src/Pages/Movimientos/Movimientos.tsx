@@ -1,17 +1,17 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Cifra } from "@/components/ui/Cifra";
-import { AreaGlow } from "@/components/charts/AreaGlow";
+import { RitmoMes } from "@/components/charts/RitmoMes";
 import { Estado, Etiqueta } from "@/components/ui/Etiqueta";
 import { CampoMoneda } from "@/components/ui/CampoMoneda";
 import { SelectorPersona } from "@/components/ui/SelectorPersona";
 import { useHogar } from "@/contexts/HogarContext";
-import { useFinanzas } from "@/hooks/useFinanzas";
+import { useCuotasDelMes } from "@/hooks/useFijosDelMes";
+import { useMesEnCifras } from "@/hooks/useMesEnCifras";
 import { useMoneda } from "@/hooks/useMoneda";
 import { useCategorias } from "@/hooks/useCategorias";
 import { useConceptos } from "@/hooks/useConceptos";
-import { BarraApilada, type Segmento } from "@/components/charts/BarraApilada";
-import { esGastoExtraordinario, gastoMensual, totalesPorClase } from "@/lib/calculos";
+import { esGastoCorriente, esGastoExtraordinario, gastoMensual, totalesPorClase } from "@/lib/calculos";
 import { categoriaSugerida } from "@/lib/categorizar";
 import { yaEsFrecuente } from "@/lib/conceptos";
 import { atribuidoAOtroMes, ingresoDeOtroMes, mesContable, mesSiguiente } from "@/lib/contable";
@@ -20,8 +20,8 @@ import { aNumero, fechaCorta, hoyISO, nombrePeriodo } from "@/lib/formato";
 import {
   CATEGORIAS,
   CATEGORIAS_INGRESO,
-  COLOR_CATEGORIA_INGRESO,
   type ClaseMovimiento,
+  type Movimiento,
 } from "@/models/dominio";
 import {
   ComparativaPresupuesto,
@@ -29,6 +29,7 @@ import {
 } from "./components/ComparativaPresupuesto";
 import { LiquidacionBote } from "./components/LiquidacionBote";
 import { FijosDelMes } from "./components/FijosDelMes";
+import { PlanQuincenas } from "./components/PlanQuincenas";
 import css from "./Movimientos.module.css";
 
 function mesDe(iso: string): string {
@@ -61,7 +62,7 @@ function sumarDias(iso: string, n: number): string {
 }
 
 export function Movimientos() {
-  const { movimientos, gastos, crear, editar, borrar, ladoDe, idA, hogar, reglas } = useHogar();
+  const { gastos, deudas, metas, crear, editar, borrar, ladoDe, idA, hogar, reglas } = useHogar();
   const corte = hogar?.corte_ingresos ?? null;
   const { $ } = useMoneda();
   const { opciones: opcionesCategoria, etiqueta: etiquetaCategoria } = useCategorias();
@@ -138,10 +139,7 @@ export function Movimientos() {
 
   // Por mes contable: con el corte activo, el pago de fin de mes aparece en
   // el mes siguiente, que es el que de verdad paga.
-  const delMes = useMemo(
-    () => movimientos.filter((m) => mesContable(m, corte) === mes),
-    [movimientos, mes, corte],
-  );
+  const { delMes, totales: totalesMes, ritmo, ingreso: ingresoVsPlan } = useMesEnCifras(mes);
 
   // El mes entero de corrido se vuelve denso: se agrupa por semanas y cada
   // una se abre o cierra. Qué está abierto lo decide el usuario; de arranque,
@@ -158,7 +156,6 @@ export function Movimientos() {
     return [...mapa.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
   }, [delMes]);
 
-  const totalesMes = useMemo(() => totalesPorClase(delMes), [delMes]);
   const ingresosMes = totalesMes.ingresos;
   const gastosMes = totalesMes.gastos;
 
@@ -176,7 +173,7 @@ export function Movimientos() {
         .reduce((s, g) => s + gastoMensual(g), 0),
       ejecutado: delMes
         .filter(
-          (m) => m.clase === "gasto" && !m.extraordinario && m.categoria === categoria,
+          (m) => esGastoCorriente(m) && m.categoria === categoria,
         )
         .reduce((s, m) => s + Number(m.monto), 0),
     }));
@@ -192,37 +189,23 @@ export function Movimientos() {
   // cuenta que uno hace a mano: sumar las quincenas con fecha del mes y
   // restar todo lo que se pagó, cuotas incluidas.
   const ingresoAdelantado = useMemo(() => ingresoDeOtroMes(delMes, corte), [delMes, corte]);
-  const { cuotas: cuotasDeudas } = useFinanzas();
+  const cuotasMes = useCuotasDelMes(mes);
+  const cuotasSinRegistrar = cuotasMes.filter((c) => !c.registrado).reduce((s, c) => s + c.monto, 0);
 
-  // Gasto corriente acumulado día a día del mes que se está viendo. En el
-  // mes corriente llega hasta hoy; en uno cerrado, hasta su último día.
-  const acumulado = useMemo(() => {
-    const [a, m] = mes.split("-").map(Number);
-    const esActual = mes === mesDe(hoyISO());
-    const dias = esActual ? Math.max(2, new Date().getDate()) : new Date(a, m, 0).getDate();
-    const porDia = Array.from({ length: dias }, () => 0);
-    for (const mov of delMes) {
-      if (mov.clase !== "gasto" || mov.extraordinario) continue;
-      const dia = Number(mov.fecha.slice(8, 10));
-      if (dia >= 1 && dia <= dias) porDia[dia - 1] += Number(mov.monto);
+  // Borrar una cuota devuelve al saldo de su deuda lo que le había bajado;
+  // borrar un aporte le quita a la meta lo que le había sumado.
+  const borrarMovimiento = async (m: Movimiento) => {
+    const ok = await borrar("movimientos", m.id);
+    if (!ok) return;
+    const d = m.deuda_id ? deudas.find((x) => x.id === m.deuda_id) : undefined;
+    if (d && Number(m.capital) > 0) {
+      await editar("deudas", d.id, { saldo: Number(d.saldo) + Number(m.capital) });
     }
-    const suma: number[] = [];
-    for (const [i, v] of porDia.entries()) suma.push((suma[i - 1] ?? 0) + v);
-    return suma;
-  }, [delMes, mes]);
-
-  // De dónde vino el dinero que entró este mes.
-  const fuentes: Segmento[] = useMemo(
-    () =>
-      CATEGORIAS_INGRESO.map((fuente) => ({
-        nombre: fuente,
-        color: COLOR_CATEGORIA_INGRESO[fuente],
-        valor: delMes
-          .filter((m) => m.clase === "ingreso" && m.categoria === fuente)
-          .reduce((s, m) => s + Number(m.monto), 0),
-      })).filter((s) => s.valor > 0),
-    [delMes],
-  );
+    const meta = m.meta_id ? metas.find((x) => x.id === m.meta_id) : undefined;
+    if (meta) {
+      await editar("metas", meta.id, { acumulado: Math.max(0, Number(meta.acumulado) - Number(m.monto)) });
+    }
+  };
 
   const agregar = async (e: FormEvent) => {
     e.preventDefault();
@@ -279,8 +262,26 @@ export function Movimientos() {
           <dl className={css.desglose}>
             <dt>Entró</dt>
             <dd className="num">{$(ingresosMes)}</dd>
-            <dt>Salió en gastos anotados</dt>
+            {ingresoVsPlan.plan > 0 && (
+              <>
+                <dt className={css.desgloseSub}>presupuestado</dt>
+                <dd className={`num ${css.desgloseSub}`}>{$(ingresoVsPlan.plan)}</dd>
+              </>
+            )}
+            <dt>Salió</dt>
             <dd className="num">−{$(gastosMes)}</dd>
+            {totalesMes.cuotas > 0 && (
+              <>
+                <dt className={css.desgloseSub}>de eso, cuotas de deudas</dt>
+                <dd className={`num ${css.desgloseSub}`}>{$(totalesMes.cuotas)}</dd>
+              </>
+            )}
+            {totalesMes.aportes > 0 && (
+              <>
+                <dt className={css.desgloseSub}>de eso, a metas (ahorro)</dt>
+                <dd className={`num ${css.desgloseSub}`}>{$(totalesMes.aportes)}</dd>
+              </>
+            )}
           </dl>
           <span className={css.desglosePistas}>
             {ingresoAdelantado > 0 && (
@@ -290,10 +291,19 @@ export function Movimientos() {
                 cuenta para el mes que paga.
               </span>
             )}
-            {cuotasDeudas > 0 && (
+            {ingresoVsPlan.plan > 0 && Math.abs(ingresoVsPlan.diferencia) >= 1000 && (
               <span>
-                Solo resta lo anotado aquí: las cuotas de las deudas ({$(cuotasDeudas)} al mes) no
-                salen si no las anotan como gasto.
+                {ingresoVsPlan.diferencia < 0
+                  ? ingresoVsPlan.enCurso
+                    ? `Faltan ${$(-ingresoVsPlan.diferencia)} para el ingreso presupuestado: puede que aún no haya llegado todo.`
+                    : `Entraron ${$(-ingresoVsPlan.diferencia)} menos de lo presupuestado. Si el salario cambió, ajústenlo en Presupuesto.`
+                  : `Entraron ${$(ingresoVsPlan.diferencia)} más de lo presupuestado.`}
+              </span>
+            )}
+            {cuotasSinRegistrar > 0 && (
+              <span>
+                Faltan {$(cuotasSinRegistrar)} en cuotas por registrar: cuando las marquen en Pagos
+                del mes, salen aquí y bajan el saldo de su deuda.
               </span>
             )}
           </span>
@@ -308,40 +318,30 @@ export function Movimientos() {
           </div>
         </div>
         <div className="heroGrafico">
-          <span className="eyebrow">Gasto corriente acumulado</span>
-          <AreaGlow
-            puntos={acumulado}
-            etiqueta={`Gasto corriente acumulado de ${nombrePeriodo(`${mes}-01`)} contra el presupuesto`}
-            etiquetaX={(i) => `día ${i + 1}`}
-            referencia={presupuestoTotal}
-            etiquetaReferencia="Presupuesto"
-            color="--a-ink"
-            alto={185}
+          <span className="eyebrow">Ritmo del gasto corriente</span>
+          <RitmoMes
+            ritmo={ritmo}
+            etiqueta={`Gasto corriente de ${nombrePeriodo(`${mes}-01`)} día a día contra el ritmo del presupuesto`}
+            alto={200}
           />
+          {ritmo.hastaDia > 0 && presupuestoTotal > 0 && (
+            <div className="heroChips">
+              <Estado tono={ritmo.diferencia > 0 ? "warn" : "ok"}>
+                {$(Math.abs(ritmo.diferencia))} {ritmo.diferencia > 0 ? "por encima" : "por debajo"} del ritmo
+              </Estado>
+              {ritmo.proyeccion !== null && (
+                <Estado tono={ritmo.proyeccion > presupuestoTotal ? "crit" : "neutro"}>
+                  A este ritmo cierran en {$(ritmo.proyeccion)}
+                </Estado>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
       <FijosDelMes mes={mes} />
 
-
-      {/* Entró, salió y la desviación ya viven en el héroe: una fila de
-          tarjetas repitiéndolos era ruido. */}
-      {fuentes.length > 0 && (
-        <section className="panel">
-          <header>
-            <div>
-              <h2>De dónde vino</h2>
-              <p className="nota">Los ingresos del mes, por fuente.</p>
-            </div>
-          </header>
-          <BarraApilada
-            segmentos={fuentes}
-            total={ingresosMes}
-            alto={18}
-            etiqueta="Ingresos del mes por fuente"
-          />
-        </section>
-      )}
+      <PlanQuincenas mes={mes} />
 
       <section className="panel">
         <header>
@@ -659,6 +659,10 @@ export function Movimientos() {
                   <td>
                     {m.clase === "transferencia" ? (
                       <span className={css.entreUstedes}>Entre ustedes</span>
+                    ) : m.deuda_id ? (
+                      <span className={css.entreUstedes}>Cuota de deuda</span>
+                    ) : m.meta_id ? (
+                      <span className={css.entreUstedes}>Aporte a meta</span>
                     ) : (
                     <select
                       aria-label={m.clase === "ingreso" ? "Fuente del ingreso" : "Categoría"}
@@ -704,11 +708,23 @@ export function Movimientos() {
                     />
                   </td>
                   <td className="r">
-                    <CampoMoneda
-                      valor={Number(m.monto)}
-                      etiqueta="Monto"
-                      onCambio={(v) => void editar("movimientos", m.id, { monto: v })}
-                    />
+                    {m.deuda_id || m.meta_id ? (
+                      // Cambiar el monto dejaría el saldo de la deuda (o el
+                      // acumulado de la meta) con el valor viejo: para
+                      // corregirlo se borra (todo vuelve) y se registra de nuevo.
+                      <span
+                        className="num"
+                        title="Para corregirlo, bórrenlo y regístrenlo de nuevo en Pagos del mes"
+                      >
+                        {$(Number(m.monto))}
+                      </span>
+                    ) : (
+                      <CampoMoneda
+                        valor={Number(m.monto)}
+                        etiqueta="Monto"
+                        onCambio={(v) => void editar("movimientos", m.id, { monto: v })}
+                      />
+                    )}
                   </td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     {m.clase === "ingreso" && corte !== null && (
@@ -744,7 +760,7 @@ export function Movimientos() {
                     <button
                       className="borrar"
                       aria-label={`Eliminar ${m.concepto}`}
-                      onClick={() => void borrar("movimientos", m.id)}
+                      onClick={() => void borrarMovimiento(m)}
                     >
                       ×
                     </button>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Estado } from "@/components/ui/Etiqueta";
 import { useHogar } from "@/contexts/HogarContext";
 import { useFinanzas } from "@/hooks/useFinanzas";
@@ -14,7 +14,7 @@ import css from "../Movimientos.module.css";
  * a quién y deja registrar la transferencia que lo salda.
  */
 export function LiquidacionBote({ mes, delMes }: { mes: string; delMes: Movimiento[] }) {
-  const { hogar, idA, idB, nombreDe, crear, deudas } = useHogar();
+  const { hogar, idA, idB, nombreDe, crear } = useHogar();
   const f = useFinanzas();
   const { $ } = useMoneda();
   const [guardando, setGuardando] = useState(false);
@@ -26,7 +26,6 @@ export function LiquidacionBote({ mes, delMes }: { mes: string; delMes: Movimien
   );
 
   const transferencias = delMes.filter((m) => m.clase === "transferencia");
-  const prestamos = deudas.filter((d) => d.con_pareja && Number(d.saldo) > 0 && d.usuario_id);
 
   const nombreA = nombreDe(idA);
   const nombreB = nombreDe(idB);
@@ -36,20 +35,14 @@ export function LiquidacionBote({ mes, delMes }: { mes: string; delMes: Movimien
   const saldado = monto < 1;
 
   if (!idB) return null;
-  if (l.totalCompartido === 0 && transferencias.length === 0 && prestamos.length === 0) {
+  if (l.totalCompartido === 0 && transferencias.length === 0) {
     return (
-      <section className="panel">
-        <header>
-          <div>
-            <h2>Cuentas claras del bote</h2>
-            <p className="nota">Quién le debe a quién por los gastos compartidos del mes.</p>
-          </div>
-        </header>
+      <Plegable resumen={<span className="nota">Sin gastos del bote</span>}>
         <p className="vacio">
           En {nombrePeriodo(`${mes}-01`)} no hay gastos marcados como bote común. Cuando los
           haya, aquí verán quién pagó de más y cuánto hay que pasarse para quedar a paz y salvo.
         </p>
-      </section>
+      </Plegable>
     );
   }
 
@@ -66,18 +59,22 @@ export function LiquidacionBote({ mes, delMes }: { mes: string; delMes: Movimien
   const fraccionA = l.totalCompartido > 0 ? l.pagadoA / l.totalCompartido : 0;
 
   return (
-    <section className="panel">
-      <header>
-        <div>
-          <h2>Cuentas claras del bote</h2>
-          <p className="nota">
-            Los gastos del bote común de {nombrePeriodo(`${mes}-01`)}, repartidos{" "}
-            {reparto === "mitad" ? "mitad y mitad" : "en proporción al ingreso"}: a {nombreA} le
-            toca el {porcentajeEntero(l.parteA)} y a {nombreB} el{" "}
-            {porcentajeEntero(1 - l.parteA)}.
-          </p>
-        </div>
-      </header>
+    <Plegable
+      resumen={
+        saldado ? (
+          <Estado tono="ok">A paz y salvo</Estado>
+        ) : (
+          <Estado tono="warn">
+            {nombreDe(deudor)} le debe {$(monto)}
+          </Estado>
+        )
+      }
+    >
+      <p className="nota" style={{ margin: "0 0 12px" }}>
+        Los gastos del bote común de {nombrePeriodo(`${mes}-01`)}, repartidos{" "}
+        {reparto === "mitad" ? "mitad y mitad" : "en proporción al ingreso"}: a {nombreA} le toca
+        el {porcentajeEntero(l.parteA)} y a {nombreB} el {porcentajeEntero(1 - l.parteA)}.
+      </p>
 
       <div className={css.liqVeredicto}>
         {saldado ? (
@@ -169,19 +166,28 @@ export function LiquidacionBote({ mes, delMes }: { mes: string; delMes: Movimien
         </div>
       )}
 
-      {prestamos.length > 0 && (
-        <div className={css.liqPrestamos}>
-          <span className="eyebrow">Préstamos entre ustedes</span>
-          {prestamos.map((d) => (
-            <p key={d.id}>
-              {nombreDe(d.usuario_id)} le debe <b className="num">{$(Number(d.saldo))}</b> a{" "}
-              {nombreDe(d.usuario_id === idA ? idB : idA)}
-              {d.nombre ? ` · ${d.nombre}` : ""}
-              {Number(d.cuota) > 0 ? ` · paga ${$(Number(d.cuota))} al mes` : ""}
-            </p>
-          ))}
-        </div>
-      )}
+    </Plegable>
+  );
+}
+
+/**
+ * El bote se mira de vez en cuando, no cada vez que se anota algo: va
+ * plegado como la regla 50/30/20 del resumen, con el veredicto a la vista
+ * para saber si vale la pena abrirlo.
+ */
+function Plegable({ resumen, children }: { resumen: ReactNode; children: ReactNode }) {
+  return (
+    <section className="panel">
+      <details className={css.plegable}>
+        <summary className={css.plegableCabeza}>
+          <span className={css.plegableFlecha} aria-hidden="true">
+            ▸
+          </span>
+          <h2>Cuentas claras del bote</h2>
+          <span className={css.plegableResumen}>{resumen}</span>
+        </summary>
+        <div className={css.plegableCuerpo}>{children}</div>
+      </details>
     </section>
   );
 }

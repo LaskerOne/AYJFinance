@@ -6,8 +6,8 @@ import { useMoneda } from "@/hooks/useMoneda";
 import { useCerrarMes, useSalud } from "@/hooks/useSalud";
 import { mesContable } from "@/lib/contable";
 import { liquidarMes } from "@/lib/liquidacion";
-import { generarSugerencias } from "@/lib/sugerencias";
-import { enMeses, nombrePeriodo, porcentaje } from "@/lib/formato";
+import { useOraculo } from "@/hooks/useOraculo";
+import { nombrePeriodo } from "@/lib/formato";
 import { mensajeDeError } from "@/services/supabase";
 import { Decisiones } from "./components/Decisiones";
 import { CartaMes } from "./components/CartaMes";
@@ -55,7 +55,7 @@ function Paso({
  * próximo. Media hora al mes que vale más que cualquier gráfico.
  */
 export function Reunion() {
-  const { movimientos, cierres, decisiones, deudas, metas, hogar, idA, idB, nombreDe, crear } = useHogar();
+  const { movimientos, cierres, decisiones, hogar, idA, idB, nombreDe, crear } = useHogar();
   const { $ } = useMoneda();
   const { f, puntaje } = useSalud();
   const cerrar = useCerrarMes();
@@ -89,18 +89,13 @@ export function Reunion() {
   const decisionesHoy = decisiones.filter((d) => d.periodo.startsWith(mesHoy));
   const pendientesPasado = decisionesPasado.filter((d) => !d.cumplida).length;
 
+  // Los consejos del oráculo ya incluyen las sugerencias del plan, ordenados
+  // por prioridad y sin los descartados. Antes Reunión llamaba al motor de
+  // sugerencias por su lado y salían dos listas que no coincidían.
+  const { consejos } = useOraculo();
   const sugerencias = useMemo(
-    () =>
-      generarSugerencias({
-        finanzas: f,
-        deudas,
-        metas,
-        estrategia: hogar?.estrategia_deuda ?? "avalancha",
-        fmt: { moneda: $, meses: enMeses, pct: (n) => porcentaje(n) },
-      })
-        .filter((s) => !decisionesHoy.some((d) => d.origen === s.id))
-        .slice(0, 3),
-    [f, deudas, metas, hogar?.estrategia_deuda, $, decisionesHoy],
+    () => consejos.filter((s) => !decisionesHoy.some((d) => d.origen === s.id)).slice(0, 3),
+    [consejos, decisionesHoy],
   );
 
   const nuevaDecision = (texto = "", origen: string | null = null) =>
