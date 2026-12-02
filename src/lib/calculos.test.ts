@@ -7,6 +7,7 @@ import {
   esGastoNoPlaneado,
   esPagoDeCuota,
   gastoMensual,
+  ingresoContraPlan,
   ingresoMensual,
   poderAdquisitivo,
   totalesPorClase,
@@ -375,5 +376,18 @@ describe("aportes a metas (movimientos con meta_id)", () => {
     expect(t.cuotas).toBe(200_000);
     expect(t.corrientes + t.extraordinarios + t.cuotas + t.aportes).toBe(t.gastos);
     expect(t.corrientes).toBe(180_000);
+  });
+});
+
+describe("ingresoContraPlan", () => {
+  it("la diferencia es lo real menos lo presupuestado", () => {
+    const r = ingresoContraPlan(5_769_631, 5_800_000, "2026-11", "2026-12-01");
+    expect(r.diferencia).toBe(5_769_631 - 5_800_000);
+    expect(r.enCurso).toBe(false);
+  });
+
+  it("el mes actual y los futuros están en curso: lo que falta puede llegar", () => {
+    expect(ingresoContraPlan(0, 1, "2026-12", "2026-12-01").enCurso).toBe(true);
+    expect(ingresoContraPlan(0, 1, "2027-01", "2026-12-01").enCurso).toBe(true);
   });
 });

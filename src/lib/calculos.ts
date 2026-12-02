@@ -368,3 +368,22 @@ export function calcularFinanzas(e: EntradaCalculo): Finanzas {
     mesesColchon: costoVida > 0 ? fondo / costoVida : 0,
   };
 }
+
+export interface IngresoContraPlan {
+  real: number;
+  plan: number;
+  /** real − plan: negativo = entró menos de lo presupuestado. */
+  diferencia: number;
+  /** El mes todavía no termina: lo que falta puede llegar (la quincena del
+   *  15 o la de fin de mes), así que la diferencia aún no es definitiva. */
+  enCurso: boolean;
+}
+
+/**
+ * El ingreso real de un mes contra el presupuestado. Con el corte activo, el
+ * mes contable ya trae sus dos quincenas (la de fin del mes anterior y la del
+ * 15), así que se compara con el ingreso mensual del plan sin ajustes.
+ */
+export function ingresoContraPlan(real: number, plan: number, mes: string, hoy: string): IngresoContraPlan {
+  return { real, plan, diferencia: real - plan, enCurso: mes >= hoy.slice(0, 7) };
+}

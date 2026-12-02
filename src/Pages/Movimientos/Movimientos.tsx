@@ -7,13 +7,13 @@ import { CampoMoneda } from "@/components/ui/CampoMoneda";
 import { SelectorPersona } from "@/components/ui/SelectorPersona";
 import { useHogar } from "@/contexts/HogarContext";
 import { useCuotasDelMes } from "@/hooks/useFijosDelMes";
+import { useMesEnCifras } from "@/hooks/useMesEnCifras";
 import { useMoneda } from "@/hooks/useMoneda";
 import { useCategorias } from "@/hooks/useCategorias";
 import { useConceptos } from "@/hooks/useConceptos";
 import { esGastoCorriente, esGastoExtraordinario, gastoMensual, totalesPorClase } from "@/lib/calculos";
 import { categoriaSugerida } from "@/lib/categorizar";
 import { yaEsFrecuente } from "@/lib/conceptos";
-import { ritmoDelMes } from "@/lib/ritmo";
 import { atribuidoAOtroMes, ingresoDeOtroMes, mesContable, mesSiguiente } from "@/lib/contable";
 import { EnlaceEditar } from "@/components/ui/EnlaceEditar";
 import { aNumero, fechaCorta, hoyISO, nombrePeriodo } from "@/lib/formato";
@@ -21,6 +21,7 @@ import {
   CATEGORIAS,
   CATEGORIAS_INGRESO,
   type ClaseMovimiento,
+  type Movimiento,
 } from "@/models/dominio";
 import {
   ComparativaPresupuesto,
@@ -61,7 +62,7 @@ function sumarDias(iso: string, n: number): string {
 }
 
 export function Movimientos() {
-  const { movimientos, gastos, deudas, metas, crear, editar, borrar, ladoDe, idA, hogar, reglas } = useHogar();
+  const { gastos, deudas, metas, crear, editar, borrar, ladoDe, idA, hogar, reglas } = useHogar();
   const corte = hogar?.corte_ingresos ?? null;
   const { $ } = useMoneda();
   const { opciones: opcionesCategoria, etiqueta: etiquetaCategoria } = useCategorias();
@@ -138,10 +139,7 @@ export function Movimientos() {
 
   // Por mes contable: con el corte activo, el pago de fin de mes aparece en
   // el mes siguiente, que es el que de verdad paga.
-  const delMes = useMemo(
-    () => movimientos.filter((m) => mesContable(m, corte) === mes),
-    [movimientos, mes, corte],
-  );
+  const { delMes, totales: totalesMes, ritmo, ingreso: ingresoVsPlan } = useMesEnCifras(mes);
 
   // El mes entero de corrido se vuelve denso: se agrupa por semanas y cada
   // una se abre o cierra. Qué está abierto lo decide el usuario; de arranque,
@@ -158,7 +156,6 @@ export function Movimientos() {
     return [...mapa.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
   }, [delMes]);
 
-  const totalesMes = useMemo(() => totalesPorClase(delMes), [delMes]);
   const ingresosMes = totalesMes.ingresos;
   const gastosMes = totalesMes.gastos;
 
@@ -187,10 +184,6 @@ export function Movimientos() {
 
   const presupuestoTotal = comparativa.reduce((s, c) => s + c.presupuesto, 0);
   const desviacion = gastosCorrientes - presupuestoTotal;
-  const ritmo = useMemo(
-    () => ritmoDelMes(delMes, mes, hoyISO(), presupuestoTotal),
-    [delMes, mes, presupuestoTotal],
-  );
   const balanceMes = ingresosMes - gastosMes;
   // Por separado, porque sin estas dos pistas el balance no coincide con la
   // cuenta que uno hace a mano: sumar las quincenas con fecha del mes y
@@ -201,7 +194,7 @@ export function Movimientos() {
 
   // Borrar una cuota devuelve al saldo de su deuda lo que le había bajado;
   // borrar un aporte le quita a la meta lo que le había sumado.
-  const borrarMovimiento = async (m: (typeof movimientos)[number]) => {
+  const borrarMovimiento = async (m: Movimiento) => {
     const ok = await borrar("movimientos", m.id);
     if (!ok) return;
     const d = m.deuda_id ? deudas.find((x) => x.id === m.deuda_id) : undefined;
@@ -269,6 +262,12 @@ export function Movimientos() {
           <dl className={css.desglose}>
             <dt>Entró</dt>
             <dd className="num">{$(ingresosMes)}</dd>
+            {ingresoVsPlan.plan > 0 && (
+              <>
+                <dt className={css.desgloseSub}>presupuestado</dt>
+                <dd className={`num ${css.desgloseSub}`}>{$(ingresoVsPlan.plan)}</dd>
+              </>
+            )}
             <dt>Salió</dt>
             <dd className="num">−{$(gastosMes)}</dd>
             {totalesMes.cuotas > 0 && (
@@ -290,6 +289,15 @@ export function Movimientos() {
                 Lo que entró incluye {$(ingresoAdelantado)} con fecha de{" "}
                 {nombrePeriodo(`${desplazarMes(mes, -1)}-01`).split(" ")[0]}: el pago de fin de mes
                 cuenta para el mes que paga.
+              </span>
+            )}
+            {ingresoVsPlan.plan > 0 && Math.abs(ingresoVsPlan.diferencia) >= 1000 && (
+              <span>
+                {ingresoVsPlan.diferencia < 0
+                  ? ingresoVsPlan.enCurso
+                    ? `Faltan ${$(-ingresoVsPlan.diferencia)} para el ingreso presupuestado: puede que aún no haya llegado todo.`
+                    : `Entraron ${$(-ingresoVsPlan.diferencia)} menos de lo presupuestado. Si el salario cambió, ajústenlo en Presupuesto.`
+                  : `Entraron ${$(ingresoVsPlan.diferencia)} más de lo presupuestado.`}
               </span>
             )}
             {cuotasSinRegistrar > 0 && (

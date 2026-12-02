@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { EnlaceEditar } from "@/components/ui/EnlaceEditar";
-import { AreaGlow } from "@/components/charts/AreaGlow";
+import { RitmoMes } from "@/components/charts/RitmoMes";
 import { BarrasRanking } from "@/components/charts/BarrasRanking";
 import { FilaKpi } from "@/components/ui/Kpi";
 import { Cifra } from "@/components/ui/Cifra";
@@ -8,8 +8,9 @@ import { Estado } from "@/components/ui/Etiqueta";
 import { useFinanzas } from "@/hooks/useFinanzas";
 import { useMoneda } from "@/hooks/useMoneda";
 import { useCategorias } from "@/hooks/useCategorias";
-import { useHogar } from "@/contexts/HogarContext";
-import { porcentaje } from "@/lib/formato";
+import { useMesEnCifras } from "@/hooks/useMesEnCifras";
+import { esGastoCorriente } from "@/lib/calculos";
+import { hoyISO, porcentaje } from "@/lib/formato";
 import { TarjetasPersonas } from "./components/TarjetasPersonas";
 import { SaludFinanciera } from "./components/SaludFinanciera";
 import { AvisoOraculo } from "./components/AvisoOraculo";
@@ -20,25 +21,12 @@ export function Resumen() {
   const f = useFinanzas();
   const { $ } = useMoneda();
   const { etiqueta } = useCategorias();
-  const { movimientos } = useHogar();
-
-  const esteMes = movimientos.filter((m) => m.fecha.slice(0, 7) === new Date().toISOString().slice(0, 7));
-  // Las cuotas y los aportes registrados no son gasto del presupuesto
-  // (f.gastos no los incluye): compararlos contra él inflaría el ejecutado.
-  const gastadoEsteMes = esteMes
-    .filter((m) => m.clase === "gasto" && !m.deuda_id && !m.meta_id)
-    .reduce((s, m) => s + Number(m.monto), 0);
-
-  // Gasto acumulado día a día del mes corriente, para el gráfico del héroe.
-  const diasCorridos = Math.max(2, new Date().getDate());
-  const porDia = Array.from({ length: diasCorridos }, () => 0);
-  for (const m of esteMes) {
-    if (m.clase !== "gasto" || m.deuda_id || m.meta_id) continue;
-    const dia = Number(m.fecha.slice(8, 10));
-    if (dia >= 1 && dia <= diasCorridos) porDia[dia - 1] += Number(m.monto);
-  }
-  const acumulado: number[] = [];
-  for (const [i, v] of porDia.entries()) acumulado.push((acumulado[i - 1] ?? 0) + v);
+  // El mismo cálculo que el balance de Movimientos: mes contable, solo gasto
+  // corriente (sin extraordinarios, cuotas ni aportes). Antes este número
+  // salía por su lado y podía no coincidir con el de Movimientos.
+  const { delMes, totales, ritmo } = useMesEnCifras(hoyISO().slice(0, 7));
+  const gastadoEsteMes = totales.corrientes;
+  const compras = delMes.filter(esGastoCorriente).length;
 
   return (
     <>
@@ -59,16 +47,8 @@ export function Resumen() {
           </div>
         </div>
         <div className="heroGrafico">
-          <span className="eyebrow">Gasto acumulado del mes</span>
-          <AreaGlow
-            puntos={acumulado}
-            etiqueta="Gasto acumulado del mes contra el presupuesto"
-            etiquetaX={(i) => `día ${i + 1}`}
-            referencia={f.gastos}
-            etiquetaReferencia="Presupuesto"
-            color="--a-ink"
-            alto={190}
-          />
+          <span className="eyebrow">Ritmo del gasto del mes</span>
+          <RitmoMes ritmo={ritmo} etiqueta="Gasto corriente del mes día a día contra el ritmo del presupuesto" alto={190} />
         </div>
       </section>
 
@@ -90,7 +70,7 @@ export function Resumen() {
           {
             etiqueta: "Gastado este mes",
             valor: <Cifra valor={gastadoEsteMes} formato={$} />,
-            detalle: `En ${esteMes.filter((m) => m.clase === "gasto" && !m.deuda_id && !m.meta_id).length} movimientos`,
+            detalle: `En ${compras} movimientos, sin extraordinarios`,
             tono: gastadoEsteMes <= f.gastos ? "neutro" : "negativo",
           },
           {
