@@ -193,6 +193,7 @@ src/
 supabase/
 ├── migrations/          esquema, RLS y funciones: la fuente de verdad
 └── functions/alertas/   Edge Function de las alertas por correo
+docs/                    auditoría y análisis de patrones del código
 ```
 
 [`CLAUDE.md`](CLAUDE.md) explica la arquitectura capa por capa y las

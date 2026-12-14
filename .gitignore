@@ -11,3 +11,9 @@ dist-ssr
 .idea
 npm-debug.log*
 yarn-error.log*
+
+# Informes con cifras reales del hogar (salarios, gastos, deudas). El repo es
+# público: se quedan en el equipo. Los informes que solo hablan del código van
+# en docs/.
+informe-*.md
+revision-*.md
