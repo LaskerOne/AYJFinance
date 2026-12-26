@@ -781,3 +781,25 @@ table td input.fechaFila {
   color: var(--ink-3);
   padding-left: 10px;
 }
+
+/* --- ingresos en el detalle del mes ------------------------------------------ */
+/* Toda la fila de un ingreso va sombreada en verde, para distinguir de un
+   vistazo lo que entró de lo que salió. El tono sale de --ok, así cambia solo
+   con el tema claro u oscuro. */
+.detalle tr[data-ingreso] td {
+  background: color-mix(in srgb, var(--ok) 13%, transparent);
+}
+.detalle tr[data-ingreso]:hover td {
+  background: color-mix(in srgb, var(--ok) 20%, transparent);
+}
+.detalle tr[data-ingreso] td:first-child {
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+
+/* El monto de una cuota o un aporte no se edita en la fila, pero se ve como
+   los demás montos (mismo tamaño que el campo). */
+.montoFijo {
+  display: inline-block;
+  font-size: 13px;
+  padding: 6px 7px;
+}

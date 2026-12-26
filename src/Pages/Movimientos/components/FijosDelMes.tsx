@@ -6,12 +6,11 @@ import { SelectorPersona } from "@/components/ui/SelectorPersona";
 import { useHogar } from "@/contexts/HogarContext";
 import { useMoneda } from "@/hooks/useMoneda";
 import { useCategorias } from "@/hooks/useCategorias";
-import { useAportesDelMes, useCuotasDelMes, useFijosDelMes } from "@/hooks/useFijosDelMes";
-import { capitalDeLaCuota } from "@/lib/deudas";
-import type { AporteDelMes, CuotaDelMes, FijoDelMes } from "@/lib/fijos";
+import { useFijosDelMes } from "@/hooks/useFijosDelMes";
+import type { FijoDelMes } from "@/lib/fijos";
 import { aNumero, fechaCorta, hoyISO, nombrePeriodo } from "@/lib/formato";
 import { mensajeDeError } from "@/services/supabase";
-import type { Deuda, Meta, Movimiento, PendienteMes } from "@/models/dominio";
+import type { Movimiento, PendienteMes } from "@/models/dominio";
 import css from "../Movimientos.module.css";
 
 /** Lo que el usuario cambió en una fila antes de registrarla. Lo que no
@@ -26,21 +25,14 @@ interface Ajuste {
 /**
  * Los pagos del mes en una sola lista de chequeo, desde el día 1:
  * los gastos fijos del presupuesto que tocan este mes, más los pagos extra
- * que resultaron solo este mes (la matrícula, el arreglo), y las cuotas de
- * las deudas que salen de la cuenta. Propone monto, fecha y quién paga; se
- * ajusta lo que cambió y se registra con un clic.
- *
- * Una cuota registrada queda atada a su deuda: no cuenta como gasto del
- * presupuesto sino como cuota, y baja el saldo en su parte de capital. Un
- * aporte queda atado a su meta: es ahorro, y sube el acumulado.
+ * que resultaron solo este mes (la matrícula, el arreglo). Propone monto,
+ * fecha y quién paga; se ajusta lo que cambió y se registra con un clic.
  */
 export function FijosDelMes({ mes }: { mes: string }) {
   const { idA, crear, crearVarias, editar, borrar, ladoDe, pendientes_mes, movimientos } = useHogar();
   const { $ } = useMoneda();
   const { etiqueta, opciones: opcionesCategoria } = useCategorias();
   const { fijos, sinMes } = useFijosDelMes(mes);
-  const cuotas = useCuotasDelMes(mes);
-  const aportes = useAportesDelMes(mes);
   const [ajustes, setAjustes] = useState<Record<string, Ajuste>>({});
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
@@ -82,72 +74,23 @@ export function FijosDelMes({ mes }: { mes: string }) {
       pagadoPor: a.pagadoPor !== undefined ? a.pagadoPor : (p.usuario_id ?? idA),
     };
   };
-  const filaCuota = (c: CuotaDelMes) => {
-    const a = ajustes[c.deuda.id] ?? {};
-    return {
-      marcado: a.marcado ?? !c.parecido,
-      monto: a.monto ?? c.monto,
-      fecha: a.fecha ?? c.fecha,
-      pagadoPor: a.pagadoPor !== undefined ? a.pagadoPor : (c.deuda.usuario_id ?? idA),
-    };
-  };
-  const filaAporte = (a: AporteDelMes) => {
-    const x = ajustes[a.meta.id] ?? {};
-    return {
-      marcado: x.marcado ?? !a.parecido,
-      monto: x.monto ?? a.monto,
-      fecha: x.fecha ?? a.fecha,
-      pagadoPor: x.pagadoPor !== undefined ? x.pagadoPor : (a.meta.usuario_id ?? idA),
-    };
-  };
   const ajustar = (id: string, cambio: Ajuste) =>
     setAjustes((prev) => ({ ...prev, [id]: { ...prev[id], ...cambio } }));
 
   const fijosPendientes = fijos.filter((f) => !f.registrado);
   const extrasPendientes = extras.filter((e) => !e.registrado);
-  const cuotasPendientes = cuotas.filter((c) => !c.registrado);
-  const aportesPendientes = aportes.filter((a) => !a.registrado);
-  const totalLista = fijos.length + extras.length + cuotas.length + aportes.length;
-  const pendientes =
-    fijosPendientes.length + extrasPendientes.length + cuotasPendientes.length + aportesPendientes.length;
-  const registrados = totalLista - pendientes;
+  const totalLista = fijos.length + extras.length;
+  const registrados = totalLista - fijosPendientes.length - extrasPendientes.length;
 
   const marcadosFijos = fijosPendientes.filter((f) => filaFijo(f).marcado);
   const marcadosExtras = extrasPendientes.filter((e) => filaExtra(e.p).marcado);
-  const marcadasCuotas = cuotasPendientes.filter((c) => filaCuota(c).marcado);
-  const marcadosAportes = aportesPendientes.filter((a) => filaAporte(a).marcado);
-  const cuantosMarcados =
-    marcadosFijos.length + marcadosExtras.length + marcadasCuotas.length + marcadosAportes.length;
+  const cuantosMarcados = marcadosFijos.length + marcadosExtras.length;
   const totalMarcado =
     marcadosFijos.reduce((s, f) => s + filaFijo(f).monto, 0) +
-    marcadosExtras.reduce((s, e) => s + filaExtra(e.p).monto, 0) +
-    marcadasCuotas.reduce((s, c) => s + filaCuota(c).monto, 0) +
-    marcadosAportes.reduce((s, a) => s + filaAporte(a).monto, 0);
+    marcadosExtras.reduce((s, e) => s + filaExtra(e.p).monto, 0);
   const faltante =
     fijosPendientes.reduce((s, f) => s + f.monto, 0) +
-    extrasPendientes.reduce((s, e) => s + Number(e.p.monto), 0) +
-    cuotasPendientes.reduce((s, c) => s + c.monto, 0) +
-    aportesPendientes.reduce((s, a) => s + a.monto, 0);
-
-  // El saldo baja solo en la parte de capital de lo pagado; el interés del
-  // mes no lo toca. Se guarda en el movimiento para devolverlo si lo borran.
-  const bajarSaldo = (d: Deuda, capital: number) =>
-    capital > 0 ? editar("deudas", d.id, { saldo: Math.max(0, Number(d.saldo) - capital) }) : Promise.resolve(true);
-
-  // El aporte sube el acumulado de la meta en lo que se pasó.
-  const subirAcumulado = (m: Meta, monto: number) =>
-    monto > 0 ? editar("metas", m.id, { acumulado: Number(m.acumulado) + monto }) : Promise.resolve(true);
-
-  const atarAporte = async (a: AporteDelMes, mov: Movimiento) => {
-    const ok = await editar("movimientos", mov.id, { meta_id: a.meta.id });
-    if (ok) await subirAcumulado(a.meta, Number(mov.monto));
-  };
-
-  const atarCuota = async (c: CuotaDelMes, mov: Movimiento) => {
-    const capital = capitalDeLaCuota(c.deuda, Number(mov.monto));
-    const ok = await editar("movimientos", mov.id, { deuda_id: c.deuda.id, capital });
-    if (ok) await bajarSaldo(c.deuda, capital);
-  };
+    extrasPendientes.reduce((s, e) => s + Number(e.p.monto), 0);
 
   const [a, m] = mes.split("-").map(Number);
   const ultimoDia = `${mes}-${String(new Date(a, m, 0).getDate()).padStart(2, "0")}`;
@@ -191,50 +134,7 @@ export function FijosDelMes({ mes }: { mes: string }) {
             pendiente_id: p.id,
           };
         }),
-        ...marcadasCuotas.map((c) => {
-          const v = filaCuota(c);
-          return {
-            fecha: v.fecha,
-            concepto: `Cuota · ${c.deuda.nombre || "deuda"}`,
-            // La categoría no pesa: una cuota no entra a la comparación con
-            // el presupuesto. Va en Otros solo porque la columna la exige.
-            categoria: "Otros",
-            monto: v.monto,
-            clase: "gasto",
-            pagado_por: v.pagadoPor,
-            compartido: c.deuda.usuario_id === null,
-            extraordinario: false,
-            origen: "manual",
-            deuda_id: c.deuda.id,
-            capital: capitalDeLaCuota(c.deuda, v.monto),
-          };
-        }),
-        ...marcadosAportes.map((a) => {
-          const v = filaAporte(a);
-          return {
-            fecha: v.fecha,
-            concepto: `Aporte · ${a.meta.nombre || "meta"}`,
-            // Como en las cuotas: un aporte no entra a la comparación con el
-            // presupuesto; la categoría solo llena la columna.
-            categoria: "Otros",
-            monto: v.monto,
-            clase: "gasto",
-            pagado_por: v.pagadoPor,
-            compartido: a.meta.usuario_id === null,
-            extraordinario: false,
-            origen: "manual",
-            meta_id: a.meta.id,
-          };
-        }),
       ]);
-      // Los saldos se bajan después de que la base aceptó los movimientos:
-      // si el registro falla, ninguna deuda queda descontada.
-      for (const c of marcadasCuotas) {
-        await bajarSaldo(c.deuda, capitalDeLaCuota(c.deuda, filaCuota(c).monto));
-      }
-      for (const a of marcadosAportes) {
-        await subirAcumulado(a.meta, filaAporte(a).monto);
-      }
       setAjustes({});
     } catch (e) {
       setError(mensajeDeError(e));
@@ -293,7 +193,7 @@ export function FijosDelMes({ mes }: { mes: string }) {
           </p>
         </div>
         {totalLista > 0 &&
-          (pendientes === 0 ? (
+          (fijosPendientes.length + extrasPendientes.length === 0 ? (
             <Estado tono="ok">Los {totalLista} registrados</Estado>
           ) : (
             <Estado tono="warn">
@@ -377,127 +277,6 @@ export function FijosDelMes({ mes }: { mes: string }) {
             );
           })}
 
-          {cuotas.map((c) => {
-            const d = c.deuda;
-            const nombre = `Cuota · ${d.nombre || "deuda"}`;
-            if (c.registrado) {
-              return filaRegistrada(
-                `cuota-${d.id}`,
-                nombre,
-                `Deuda${c.registrado.capital ? ` · bajó el saldo ${$(Number(c.registrado.capital))}` : ""}`,
-                c.registrado,
-              );
-            }
-            const v = filaCuota(c);
-            const parecido = c.parecido;
-            return (
-              <li key={`cuota-${d.id}`} className={`firma ${css.fijo}`} data-lado={ladoDe(d.usuario_id)}>
-                <input
-                  type="checkbox"
-                  className={css.fijoMarca}
-                  checked={v.marcado}
-                  onChange={(e) => ajustar(d.id, { marcado: e.target.checked })}
-                  aria-label={`Registrar ${nombre}`}
-                />
-                <span className={css.fijoConcepto}>
-                  {nombre}
-                  <small>Deuda · baja el saldo ≈ {$(capitalDeLaCuota(d, v.monto))}, el resto es interés</small>
-                </span>
-                <input
-                  type="date"
-                  className={`campo ${css.fijoFecha}`}
-                  aria-label={`Fecha de ${nombre}`}
-                  value={v.fecha}
-                  min={`${mes}-01`}
-                  max={ultimoDia}
-                  onChange={(e) => ajustar(d.id, { fecha: e.target.value })}
-                />
-                <SelectorPersona
-                  className={`campo ${css.fijoQuien}`}
-                  valor={v.pagadoPor}
-                  etiqueta={`Quién pagó ${nombre}`}
-                  textoComun="Sin especificar"
-                  onCambio={(q) => ajustar(d.id, { pagadoPor: q })}
-                />
-                <CampoMoneda
-                  className={`campo ${css.fijoMonto}`}
-                  valor={v.monto}
-                  etiqueta={`Monto de ${nombre}`}
-                  onCambio={(monto) => ajustar(d.id, { monto })}
-                />
-                {parecido && (
-                  <p className={css.fijoParecido}>
-                    ¿Ya la anotaron? «{parecido.concepto}» por{" "}
-                    <b className="num">{$(Number(parecido.monto))}</b> el {fechaCorta(parecido.fecha)}.{" "}
-                    <button type="button" className="pill ghost" onClick={() => void atarCuota(c, parecido)}>
-                      Sí, es esa
-                    </button>
-                  </p>
-                )}
-              </li>
-            );
-          })}
-
-          {aportes.map((a) => {
-            const meta = a.meta;
-            const nombre = `Aporte · ${meta.nombre || "meta"}`;
-            if (a.registrado) {
-              return filaRegistrada(`aporte-${meta.id}`, nombre, "Meta · sumó al ahorro", a.registrado);
-            }
-            const v = filaAporte(a);
-            const parecido = a.parecido;
-            const falta = Number(meta.objetivo) - Number(meta.acumulado);
-            return (
-              <li key={`aporte-${meta.id}`} className={`firma ${css.fijo}`} data-lado={ladoDe(meta.usuario_id)}>
-                <input
-                  type="checkbox"
-                  className={css.fijoMarca}
-                  checked={v.marcado}
-                  onChange={(e) => ajustar(meta.id, { marcado: e.target.checked })}
-                  aria-label={`Registrar ${nombre}`}
-                />
-                <span className={css.fijoConcepto}>
-                  {nombre}
-                  <small>
-                    Meta · ahorro, no gasto
-                    {Number(meta.objetivo) > 0 && falta > 0 && ` · le faltan ${$(falta)}`}
-                  </small>
-                </span>
-                <input
-                  type="date"
-                  className={`campo ${css.fijoFecha}`}
-                  aria-label={`Fecha de ${nombre}`}
-                  value={v.fecha}
-                  min={`${mes}-01`}
-                  max={ultimoDia}
-                  onChange={(e) => ajustar(meta.id, { fecha: e.target.value })}
-                />
-                <SelectorPersona
-                  className={`campo ${css.fijoQuien}`}
-                  valor={v.pagadoPor}
-                  etiqueta={`Quién hizo ${nombre}`}
-                  textoComun="Sin especificar"
-                  onCambio={(q) => ajustar(meta.id, { pagadoPor: q })}
-                />
-                <CampoMoneda
-                  className={`campo ${css.fijoMonto}`}
-                  valor={v.monto}
-                  etiqueta={`Monto de ${nombre}`}
-                  onCambio={(monto) => ajustar(meta.id, { monto })}
-                />
-                {parecido && (
-                  <p className={css.fijoParecido}>
-                    ¿Ya lo anotaron? «{parecido.concepto}» por{" "}
-                    <b className="num">{$(Number(parecido.monto))}</b> el {fechaCorta(parecido.fecha)}.{" "}
-                    <button type="button" className="pill ghost" onClick={() => void atarAporte(a, parecido)}>
-                      Sí, es ese
-                    </button>
-                  </p>
-                )}
-              </li>
-            );
-          })}
-
           {extras.map(({ p, registrado }) => {
             if (registrado) {
               return filaRegistrada(
@@ -567,7 +346,7 @@ export function FijosDelMes({ mes }: { mes: string }) {
       )}
 
       <div className={css.fijosPie}>
-        {pendientes > 0 && (
+        {fijosPendientes.length + extrasPendientes.length > 0 && (
           <button
             className="pill primaria"
             onClick={() => void registrar()}

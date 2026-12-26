@@ -6,6 +6,7 @@ import { Cargando } from "@/components/ui/Cargando";
 import { SelectorTema } from "@/components/ui/SelectorTema";
 import { Icono, type NombreIcono } from "@/components/ui/Icono";
 import { useMoneda } from "@/hooks/useMoneda";
+import { useColumnasAjustables } from "@/hooks/useColumnasAjustables";
 import { ContadorOraculo } from "./ContadorOraculo";
 import { Saludo } from "./Saludo";
 import { MONEDAS, moneda as fmtMoneda } from "@/lib/formato";
@@ -83,6 +84,8 @@ export function Layout() {
   const { salir, correo } = useSesion();
   const { pathname } = useLocation();
   const [mini, setMini] = useState(leerMini);
+  // Todas las tablas de la app dejan ensanchar sus columnas (ver el hook).
+  useColumnasAjustables();
   const {
     hogar,
     cargando,
