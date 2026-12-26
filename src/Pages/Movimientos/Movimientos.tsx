@@ -14,6 +14,7 @@ import { useConceptos } from "@/hooks/useConceptos";
 import { esGastoCorriente, esGastoExtraordinario, gastoMensual, totalesPorClase } from "@/lib/calculos";
 import { categoriaSugerida } from "@/lib/categorizar";
 import { yaEsFrecuente } from "@/lib/conceptos";
+import { cambiosAlVincular, leerVinculo, valorDeVinculo, vinculoDe } from "@/lib/vinculos";
 import { atribuidoAOtroMes, ingresoDeOtroMes, mesContable, mesSiguiente } from "@/lib/contable";
 import { EnlaceEditar } from "@/components/ui/EnlaceEditar";
 import { aNumero, fechaCorta, hoyISO, nombrePeriodo } from "@/lib/formato";
@@ -29,6 +30,7 @@ import {
 } from "./components/ComparativaPresupuesto";
 import { LiquidacionBote } from "./components/LiquidacionBote";
 import { FijosDelMes } from "./components/FijosDelMes";
+import { SelectorVinculo } from "./components/SelectorVinculo";
 import { PlanQuincenas } from "./components/PlanQuincenas";
 import css from "./Movimientos.module.css";
 
@@ -65,7 +67,7 @@ export function Movimientos() {
   const { gastos, deudas, metas, crear, editar, borrar, ladoDe, idA, hogar, reglas } = useHogar();
   const corte = hogar?.corte_ingresos ?? null;
   const { $ } = useMoneda();
-  const { opciones: opcionesCategoria, etiqueta: etiquetaCategoria } = useCategorias();
+  const { etiqueta: etiquetaCategoria } = useCategorias();
   const { conceptos, sugeridos, guardar: guardarConcepto } = useConceptos();
   const campoMonto = useRef<HTMLInputElement>(null);
 
@@ -122,12 +124,15 @@ export function Movimientos() {
     campoMonto.current?.focus();
   };
   const puedeGuardarFrecuente =
-    nuevo.clase === "gasto" && nuevo.concepto.trim() !== "" && !yaEsFrecuente(nuevo.concepto, conceptos);
+    nuevo.clase === "gasto" &&
+    leerVinculo(nuevo.categoria).tipo === "categoria" &&
+    nuevo.concepto.trim() !== "" &&
+    !yaEsFrecuente(nuevo.concepto, conceptos);
   const [frecuenteGuardado, setFrecuenteGuardado] = useState("");
   const guardarComoFrecuente = async () => {
     const ok = await guardarConcepto({
       nombre: nuevo.concepto,
-      categoria: nuevo.categoria as (typeof conceptos)[number]["categoria"],
+      categoria: (leerVinculo(nuevo.categoria) as { categoria: string }).categoria as (typeof conceptos)[number]["categoria"],
       pagado_por: nuevo.pagado_por,
       pagado_entre_dos: nuevo.pagado_entre_dos,
       compartido: nuevo.compartido,
@@ -192,6 +197,17 @@ export function Movimientos() {
   const cuotasMes = useCuotasDelMes(mes);
   const cuotasSinRegistrar = cuotasMes.filter((c) => !c.registrado).reduce((s, c) => s + c.monto, 0);
 
+  // Cambiar la etiqueta de un gasto ya anotado: de categoría a cuota, de una
+  // meta a otra, o de vuelta a categoría. Lo que la etiqueta anterior le hizo
+  // a su deuda o meta se deshace y se aplica lo de la nueva.
+  const revincular = async (m: Movimiento, valor: string) => {
+    const c = cambiosAlVincular(m, leerVinculo(valor), deudas, metas);
+    const ok = await editar("movimientos", m.id, c.movimiento);
+    if (!ok) return;
+    for (const d of c.deudas) await editar("deudas", d.id, { saldo: d.saldo });
+    for (const x of c.metas) await editar("metas", x.id, { acumulado: x.acumulado });
+  };
+
   // Borrar una cuota devuelve al saldo de su deuda lo que le había bajado;
   // borrar un aporte le quita a la meta lo que le había sumado.
   const borrarMovimiento = async (m: Movimiento) => {
@@ -211,10 +227,19 @@ export function Movimientos() {
     e.preventDefault();
     if (nuevo.monto <= 0) return;
     const entreDos = nuevo.pagado_entre_dos && nuevo.clase !== "transferencia";
+    // Un gasto puede ir a una categoría, a la cuota de una deuda o al aporte
+    // de una meta; lib/vinculos dice qué guardar y qué cambia en la deuda o
+    // la meta. Un ingreso solo tiene su fuente.
+    const vinculo = nuevo.clase === "gasto" ? leerVinculo(nuevo.categoria) : null;
+    const cambios = vinculo
+      ? cambiosAlVincular({ categoria: "Otros", monto: nuevo.monto }, vinculo, deudas, metas)
+      : null;
     const guardado = await crear("movimientos", {
       fecha: nuevo.fecha,
       concepto: nuevo.concepto.trim() || "Sin descripción",
-      categoria: nuevo.categoria,
+      categoria: cambios ? cambios.movimiento.categoria : nuevo.categoria,
+      ...(cambios?.movimiento.deuda_id ? { deuda_id: cambios.movimiento.deuda_id, capital: cambios.movimiento.capital } : {}),
+      ...(cambios?.movimiento.meta_id ? { meta_id: cambios.movimiento.meta_id } : {}),
       monto: nuevo.monto,
       clase: nuevo.clase,
       pagado_por: entreDos ? null : nuevo.pagado_por,
@@ -228,9 +253,21 @@ export function Movimientos() {
     // Si la base lo rechazó, el formulario se queda lleno para reintentar; el
     // motivo ya lo muestra el aviso de error del Layout.
     if (!guardado) return;
-    // También vuelve a cero la casilla del bote: que quede pegada de un
-    // movimiento al siguiente es justo como se marcan cosas sin querer.
-    setNuevo((n) => ({ ...n, concepto: "", monto: 0, compartido: false, extraordinario: false }));
+    // Solo después de que la base aceptó el movimiento se toca la deuda o la
+    // meta: si el registro falla, nada queda descontado ni sumado.
+    for (const d of cambios?.deudas ?? []) await editar("deudas", d.id, { saldo: d.saldo });
+    for (const m of cambios?.metas ?? []) await editar("metas", m.id, { acumulado: m.acumulado });
+    // También vuelven a cero la casilla del bote y la etiqueta de cuota o
+    // aporte: que queden pegadas de un movimiento al siguiente es justo como
+    // se marcan cosas sin querer.
+    setNuevo((n) => ({
+      ...n,
+      concepto: "",
+      monto: 0,
+      compartido: false,
+      extraordinario: false,
+      categoria: vinculo && vinculo.tipo !== "categoria" ? "Mercado" : n.categoria,
+    }));
     montoDeAtajo.current = false;
     setCategoriaManual(false);
     setSugerencia("");
@@ -302,8 +339,8 @@ export function Movimientos() {
             )}
             {cuotasSinRegistrar > 0 && (
               <span>
-                Faltan {$(cuotasSinRegistrar)} en cuotas por registrar: cuando las marquen en Pagos
-                del mes, salen aquí y bajan el saldo de su deuda.
+                Faltan {$(cuotasSinRegistrar)} en cuotas por anotar: al anotarlas, elijan la deuda en
+                «Categoría» y bajan solas el saldo.
               </span>
             )}
           </span>
@@ -404,27 +441,34 @@ export function Movimientos() {
 
           <label className={css.campo}>
             <span className="eyebrow">{nuevo.clase === "ingreso" ? "Fuente" : "Categoría"}</span>
-            <select
-              className="campo"
-              value={nuevo.categoria}
-              onChange={(e) => {
-                setCategoriaManual(true);
-                setSugerencia("");
-                setNuevo({ ...nuevo, categoria: e.target.value });
-              }}
-            >
-              {nuevo.clase === "ingreso"
-                ? CATEGORIAS_INGRESO.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))
-                : opcionesCategoria.map((c) => (
-                    <option key={c.clave} value={c.clave}>
-                      {c.nombre}
-                    </option>
-                  ))}
-            </select>
+            {nuevo.clase === "ingreso" ? (
+              <select
+                className="campo"
+                value={nuevo.categoria}
+                onChange={(e) => {
+                  setCategoriaManual(true);
+                  setSugerencia("");
+                  setNuevo({ ...nuevo, categoria: e.target.value });
+                }}
+              >
+                {CATEGORIAS_INGRESO.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <SelectorVinculo
+                className="campo"
+                etiqueta="Categoría, cuota o aporte"
+                valor={nuevo.categoria}
+                onCambio={(v) => {
+                  setCategoriaManual(true);
+                  setSugerencia("");
+                  setNuevo({ ...nuevo, categoria: v });
+                }}
+              />
+            )}
             {sugerencia && <small className={css.sugerenciaCategoria}>{sugerencia}</small>}
           </label>
 
@@ -611,7 +655,7 @@ export function Movimientos() {
             </span>
           </summary>
         <div className="tablaScroll">
-          <table className="datos">
+          <table className={`datos ${css.detalle}`}>
             <thead>
               <tr>
                 <th>Fecha</th>
@@ -624,7 +668,7 @@ export function Movimientos() {
             </thead>
             <tbody>
               {lista.map((m) => (
-                <tr key={m.id} data-lado={ladoDe(m.pagado_por)}>
+                <tr key={m.id} data-lado={ladoDe(m.pagado_por)} data-ingreso={m.clase === "ingreso" || undefined}>
                   <td>
                     <input
                       // La key la reinicia si la fecha cambia desde el otro
@@ -659,30 +703,24 @@ export function Movimientos() {
                   <td>
                     {m.clase === "transferencia" ? (
                       <span className={css.entreUstedes}>Entre ustedes</span>
-                    ) : m.deuda_id ? (
-                      <span className={css.entreUstedes}>Cuota de deuda</span>
-                    ) : m.meta_id ? (
-                      <span className={css.entreUstedes}>Aporte a meta</span>
+                    ) : m.clase === "ingreso" ? (
+                      <select
+                        aria-label="Fuente del ingreso"
+                        value={m.categoria}
+                        onChange={(e) => void editar("movimientos", m.id, { categoria: e.target.value })}
+                      >
+                        {CATEGORIAS_INGRESO.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
                     ) : (
-                    <select
-                      aria-label={m.clase === "ingreso" ? "Fuente del ingreso" : "Categoría"}
-                      value={m.categoria}
-                      onChange={(e) =>
-                        void editar("movimientos", m.id, { categoria: e.target.value })
-                      }
-                    >
-                      {m.clase === "ingreso"
-                        ? CATEGORIAS_INGRESO.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))
-                        : opcionesCategoria.map((c) => (
-                            <option key={c.clave} value={c.clave}>
-                              {c.nombre}
-                            </option>
-                          ))}
-                    </select>
+                      <SelectorVinculo
+                        etiqueta={`Categoría, cuota o aporte de ${m.concepto}`}
+                        valor={valorDeVinculo(vinculoDe(m))}
+                        onCambio={(v) => void revincular(m, v)}
+                      />
                     )}
                   </td>
                   <td>
@@ -711,10 +749,11 @@ export function Movimientos() {
                     {m.deuda_id || m.meta_id ? (
                       // Cambiar el monto dejaría el saldo de la deuda (o el
                       // acumulado de la meta) con el valor viejo: para
-                      // corregirlo se borra (todo vuelve) y se registra de nuevo.
+                      // corregirlo se le quita la etiqueta (todo vuelve), se
+                      // corrige y se etiqueta de nuevo.
                       <span
-                        className="num"
-                        title="Para corregirlo, bórrenlo y regístrenlo de nuevo en Pagos del mes"
+                        className={`num ${css.montoFijo}`}
+                        title="Para corregirlo, quítenle la etiqueta de cuota o aporte, corrijan el monto y vuelvan a etiquetarlo"
                       >
                         {$(Number(m.monto))}
                       </span>

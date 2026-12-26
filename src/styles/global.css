@@ -451,6 +451,37 @@ table.datos th {
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
 }
+/* Borde para ensanchar la columna (useColumnasAjustables): una franja al
+   lado derecho de cada encabezado que se marca al pasar el mouse. Es un
+   ::after, así no agrega nada al marcado que pinta React. */
+table.datos thead th {
+  position: relative;
+}
+table.datos thead th::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  right: 0;
+  width: 8px;
+  cursor: col-resize;
+  border-right: 2px solid transparent;
+  transition: border-color var(--t-1);
+}
+table.datos thead th:hover::after {
+  border-right-color: var(--line-2);
+}
+body.ajustandoColumna,
+body.ajustandoColumna * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+/* Un ancho fijado a mano manda: el contenido se recorta con puntos
+   suspensivos en vez de empujar la columna. */
+table.datos td input {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
 table.datos th.r,
 table.datos td.r {
   text-align: right;
